@@ -231,10 +231,12 @@ function createLyricSlot() {
         float calBlink = calKeep * mix(calHold, 1.0, clamp(moving * 1.45, 0.0, 1.0)) * uCalSpark;
 
         float blink = mix(starModeBlink, calBlink, uMode);
-        float travelDamp = mix(1.0, mix(1.0, 0.35, moving), step(uSparkGlow, 0.99));
+        float isMobile = step(uSparkGlow, 0.99);
+        float mobileThin = mix(1.0, step(0.42, aS.z), isMobile * (1.0 - uMode));
+        float travelDamp = mix(1.0, mix(1.0, 0.35, moving), isMobile);
 
         vec4 mv = modelViewMatrix * vec4(posAt(t), 1.0);
-        vA = life * blink * trail * travelDamp * smoothstep(0.4, 1.5, -mv.z);
+        vA = life * blink * mobileThin * trail * travelDamp * smoothstep(0.4, 1.5, -mv.z);
         vAccent = aS.w;
         vStar = isStar;
         vTwinkle = tw;
@@ -676,7 +678,7 @@ export default function FireflyLyrics() {
       s.planeUniforms.uGlow.value = phone.lyricGlow
       s.sparkUniforms.uT.value = t
       s.sparkUniforms.uMode.value = modeVal
-      s.sparkUniforms.uLayoutScale.value = layoutScale
+      s.sparkUniforms.uLayoutScale.value = layoutScale * phone.lyricHeightScale
       s.sparkUniforms.uSparkGlow.value = phone.lyricSparkGlow
       s.sparkUniforms.uCalSpark.value = phone.calligraphySparks
     }

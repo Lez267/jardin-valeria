@@ -5,10 +5,12 @@ import World from '../World'
 import { songLive } from './music'
 import { SONG_DUR } from './lyrics'
 import { VIDEO_FPS, VIDEO_FRAMES, videoTime, videoTimestamp } from './video-timing'
+import { renderWithContext } from './export-context'
 
 const PARAMS=new URLSearchParams(location.search)
 const PORTRAIT=PARAMS.get('format')==='vertical'
 const SAMPLE=PARAMS.get('sample')==='1'
+const SAVE_LOCAL=PARAMS.get('save')==='1'
 const RENDER_FRAMES=SAMPLE?12*VIDEO_FPS:VIDEO_FRAMES
 const WIDTH=PORTRAIT?1080:1920, HEIGHT=PORTRAIT?1920:1080, FPS=VIDEO_FPS
 
@@ -28,19 +30,19 @@ function FrameDriver({ exportTime, onReady, onError }) {
       const driver={
         canvas:gl.domElement,
         renderer:(()=>{const ctx=gl.getContext(),ext=ctx.getExtension('WEBGL_debug_renderer_info');return ctx.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:ctx.RENDERER)})(),
-        warmup(){for(let i=0;i<3;i++){exportTime.current=0;songLive.t=0;advance(i/FPS)}gl.getContext().finish()},
-        render(frame){exportTime.current=videoTime(frame);songLive.t=exportTime.current;advance((frame+3)/FPS);gl.getContext().finish()},
+        warmup(){renderWithContext(gl.getContext(),()=>{for(let i=0;i<3;i++){exportTime.current=0;songLive.t=0;advance(i/FPS)}})},
+        render(frame){renderWithContext(gl.getContext(),()=>{exportTime.current=videoTime(frame);songLive.t=exportTime.current;advance((frame+3)/FPS)})},
       }
       onReady(driver)
-    }).catch(()=>{if(!cancelled)onError('No pudimos preparar las fuentes. Vuelve a cargar el renderizador.')})
+    }).catch(error=>{if(!cancelled)onError(String(error.message||'No pudimos preparar las fuentes. Vuelve a cargar el renderizador.'))})
     return()=>{cancelled=true}
   },[advance,gl,onReady,onError,exportTime])
   return null
 }
 
 async function encoderConfig(){
-  for(const codec of ['avc1.64002a','avc1.42002a','vp09.00.41.08']){
-    const config={codec,width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:32000000,hardwareAcceleration:'prefer-hardware',latencyMode:'quality',...(codec.startsWith('avc')?{avc:{format:'annexb'}}:{})}
+  for(const acceleration of ['prefer-hardware','no-preference'])for(const codec of ['avc1.64002a','avc1.42002a','vp09.00.41.08']){
+    const config={codec,width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:32000000,hardwareAcceleration:acceleration,latencyMode:'quality',...(codec.startsWith('avc')?{avc:{format:'annexb'}}:{})}
     try{const result=await VideoEncoder.isConfigSupported(config);if(result.supported)return result.config}catch{}
   }
   throw new Error('Este navegador no tiene un codificador compatible con Full HD.')
@@ -80,13 +82,18 @@ export default function ExportApp(){
 
   async function renderVideo(){
     if(!driver.current||running)return
+    if(PARAMS.get('gpu')==='rtx'&&!/NVIDIA|GeForce/i.test(driver.current.renderer)){setError('Esta ventana no usa la NVIDIA. Abre el render con la gráfica dedicada.');return}
     if(!('VideoEncoder' in window)){setError('Este navegador no admite exportación con WebCodecs.');return}
     setRunning(true);setError('');setProgress(0);cancel.current=false
     const parts=[]
+    let localName=''
+    const report=async(frame,stage)=>{if(!SAVE_LOCAL||!localName)return;await fetch(`/__jardin_export/state?name=${localName}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({frame,total:RENDER_FRAMES,stage,gpu:driver.current.renderer})})}
     let encoder,failure=null,encoded=0
     const start=performance.now()
     try{
       const config=await encoderConfig(),h264=config.codec.startsWith('avc')
+      localName=`${PORTRAIT?'vertical':'horizontal'}-${SAMPLE?'prueba-12s':'completo'}.${h264?'h264':'ivf'}`
+      await report(0,'rendering')
       setStatus(`Renderizando ${RENDER_FRAMES} fotogramas · ${h264?'H.264':'VP9'}`)
       encoder=new VideoEncoder({
         output(chunk){
@@ -109,6 +116,7 @@ export default function ExportApp(){
           await encoder.flush()
           const done=frame+1,elapsed=(performance.now()-start)/1000,rate=done/elapsed,remaining=(RENDER_FRAMES-done)/Math.max(rate,.01)
           setProgress(done);setStatus(`${done} / ${RENDER_FRAMES} fotogramas · ${rate.toFixed(1)} fotogramas/s · restante aprox. ${Math.ceil(remaining/60)} min`)
+          if(done%120===0||done===RENDER_FRAMES)await report(done,'rendering')
           await new Promise(resolve=>setTimeout(resolve,0))
         }
       }
@@ -116,12 +124,21 @@ export default function ExportApp(){
       if(failure)throw failure
       if(encoded!==RENDER_FRAMES)throw new Error(`Se codificaron ${encoded} de ${RENDER_FRAMES} fotogramas.`)
       if(!h264)parts.unshift(ivfHeader(encoded))
-      const url=URL.createObjectURL(new Blob(parts,{type:h264?'video/h264':'video/x-ivf'}))
+      const blob=new Blob(parts,{type:h264?'video/h264':'video/x-ivf'})
+      if(SAVE_LOCAL){
+        setStatus('Guardando el maestro sin recodificar…')
+        const response=await fetch(`/__jardin_export/save?name=${localName}`,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:blob})
+        if(!response.ok)throw Error('No se pudo guardar el render local')
+        await report(encoded,'saved')
+      }
+      const url=URL.createObjectURL(blob)
       setDownload({url,name:`jardin-valeria-${PORTRAIT?'vertical':'horizontal'}-${SAMPLE?'prueba-12s':'completo'}-60fps.${h264?'h264':'ivf'}`})
       setStatus(`Render completo: ${encoded} fotogramas, ${SAMPLE?'12.00':SONG_DUR.toFixed(2)} segundos. Listo para añadir la música.`)
-    }catch(err){setError(String(err.message||err))}
+    }catch(err){setError(String(err.message||err));await report(progress,'error').catch(()=>{})}
     finally{if(encoder&&encoder.state!=='closed')encoder.close();setRunning(false)}
   }
+
+  useEffect(()=>{if(ready&&PARAMS.get('auto')==='1'&&!cancel.current){cancel.current=true;renderVideo()}},[ready])
 
   return <>
     <div className="render-surface" style={{width:PORTRAIT?540:WIDTH,height:PORTRAIT?960:HEIGHT}}><ExportBoundary onError={setError}><Canvas frameloop="never" dpr={PORTRAIT?3.5:1.75} shadows gl={{preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.05}} camera={{fov:55,near:.05,far:2000,position:[26,46,118]}}>

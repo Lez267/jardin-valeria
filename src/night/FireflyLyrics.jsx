@@ -7,6 +7,7 @@ import { LYRICS } from '../jardin/lyrics'
 import { songLive } from '../jardin/music'
 import { heartsIntensityAt } from '../jardin/choreography'
 import { useValley } from '../store'
+import { lyricScale } from '../jardin/lyric-layout'
 
 const GHOSTS = 4          // light-streak trail copies per firefly while flying
 const MAX_PTS = 4400      // rich constellation of stars & fireflies per lyric line
@@ -586,8 +587,9 @@ function createHeartsSystem() {
  * + floating rose-gold hearts, synced word-by-word to "Jardín" by Jorge Cuéllar.
  */
 export default function FireflyLyrics() {
-  const { camera } = useThree()
+  const { camera, size } = useThree()
   const anchorRef = useRef()
+  const lettersRef = useRef()
   const fontsReady = useRef(false)
   const state = useRef({
     nextSlot: 0,
@@ -634,6 +636,7 @@ export default function FireflyLyrics() {
     const t = songLive.t
     const st = state.current
     const modeVal = useValley.getState().lyricStyle === 'calligraphy' ? 1 : 0
+    lettersRef.current?.scale.setScalar(lyricScale(size.width, size.height, camera.fov))
 
     camera.getWorldDirection(tmp.fwd)
     tmp.camUp.set(0, 1, 0).applyQuaternion(camera.quaternion)
@@ -700,10 +703,12 @@ export default function FireflyLyrics() {
 
   return (
     <group ref={anchorRef}>
-      <primitive object={slots[0].planeMesh} />
-      <primitive object={slots[0].sparkPts} />
-      <primitive object={slots[1].planeMesh} />
-      <primitive object={slots[1].sparkPts} />
+      <group ref={lettersRef}>
+        <primitive object={slots[0].planeMesh} />
+        <primitive object={slots[0].sparkPts} />
+        <primitive object={slots[1].planeMesh} />
+        <primitive object={slots[1].sparkPts} />
+      </group>
       <primitive object={hearts.pts} />
     </group>
   )

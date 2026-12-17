@@ -25,6 +25,13 @@ function initialLyricStyle() {
 // tiny shared state for UI <-> 3D. Per-frame values live in refs/uniforms, never here.
 export const useValley = create((set) => ({
   started: false,                  // experience has started (welcome veil dismissed)
+  sceneReady: false,
+  fontsReady: false,
+  audioStatus: 'loading',
+  audioError: '',
+  sceneError: '',
+  playbackError: '',
+  starting: false,
   playing: false,                  // musical journey is playing
   songTime: 0,                     // coarse seconds (updated ~6x/sec for UI scrubber)
   duration: SONG_DUR,
@@ -48,6 +55,8 @@ export const useValley = create((set) => ({
     set({ quality })
   },
 }))
+
+export const isGardenReady = (s) => s.sceneReady && s.fontsReady && s.audioStatus === 'ready' && !s.sceneError
 
 // per-frame shared values (no React re-renders)
 export const live = {

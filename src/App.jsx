@@ -1,5 +1,5 @@
-import { Suspense } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Component, Suspense, useRef } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import World from './World'
 import Overlay from './ui/Overlay'
@@ -8,13 +8,31 @@ import { CodeEditor } from './night/CodeEditor'
 import { ReelOverlay } from './night/Reel'
 import { useValley } from './store'
 
+class SceneBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() {
+    useValley.getState().set({ sceneError: 'No pudimos preparar el jardín. Vuelve a cargar para intentarlo de nuevo.' })
+  }
+  render() { return this.state.failed ? null : this.props.children }
+}
+
+function SceneReady() {
+  const frames = useRef(0)
+  useFrame(() => {
+    // The previous frame has rendered the complete, unsuspended World.
+    if (++frames.current === 2) useValley.getState().set({ sceneReady: true })
+  })
+  return null
+}
+
 export default function App() {
   const quality = useValley((s) => s.quality)
 
   return (
     <>
       <div style={CODE ? { position: 'fixed', left: 0, top: 0, width: '100%', height: SCENE_H } : { position: 'fixed', inset: 0 }}>
-        <Canvas
+        <SceneBoundary><Canvas
           frameloop={REEL ? 'never' : 'always'}
           shadows
           dpr={[1, quality === 'low' ? 1.15 : quality === 'medium' ? 1.45 : 1.75]}
@@ -23,8 +41,9 @@ export default function App() {
         >
           <Suspense fallback={null}>
             <World quality={quality} />
+            {!REEL && <SceneReady />}
           </Suspense>
-        </Canvas>
+        </Canvas></SceneBoundary>
       </div>
       {CODE && <><style>{'html,body,#root{background:#000 !important}'}</style><CodeEditor /></>}
       {REEL ? <ReelOverlay /> : <Overlay />}

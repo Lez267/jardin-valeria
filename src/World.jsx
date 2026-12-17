@@ -17,6 +17,7 @@ import NightFlowers from './night/NightFlowers'
 import FireflyHearts from './night/FireflyHearts'
 import FireflyLyrics from './night/FireflyLyrics'
 import Fireworks from './night/Fireworks'
+import StarFlight from './night/StarFlight'
 import DayNightFlowers from './night/DayNightFlowers'
 import RealGrass from './night/RealGrass'
 import { ReelDriver, ReelCamera, updateOverlay } from './night/Reel'
@@ -98,7 +99,7 @@ export default function World({ quality = 'high' }) {
       )}
       {REEL ? <NightFlowers /> : <NightFlowers count={q.nightF} from={0.03} to={0.96} />}
       {REEL ? <Fireflies /> : <Fireflies count={q.fireflies} from={0.02} to={0.97} />}
-      {REEL ? <FireflyHearts /> : <><FireflyLyrics /><Fireworks quality={quality} /></>}
+      {REEL ? <FireflyHearts /> : <><FireflyLyrics /><Fireworks quality={quality} /><StarFlight /></>}
       {FX && <EffectComposer multisampling={4}>
         {q.dof ? (
           <DepthOfField

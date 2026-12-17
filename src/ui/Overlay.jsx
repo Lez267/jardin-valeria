@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useValley } from '../store'
+import { useValley, isGardenReady } from '../store'
+import PlaybackStatus from './PlaybackStatus'
 import {
   initAutoAudio,
   playSong,
@@ -74,7 +75,15 @@ export default function Overlay() {
     quality,
     setLyricStyle,
     setQuality,
+    sceneReady,
+    fontsReady,
+    audioStatus,
+    audioError,
+    sceneError,
+    playbackError,
+    starting,
   } = useValley()
+  const ready = isGardenReady({ sceneReady, fontsReady, audioStatus, sceneError })
 
   const menuRef = useRef()
   const [showSync, setShowSync] = useState(false)
@@ -83,6 +92,15 @@ export default function Overlay() {
 
   useEffect(() => {
     initAutoAudio()
+    let cancelled = false
+    Promise.all([document.fonts.load('186px "Great Vibes"'), document.fonts.ready])
+      .then(() => {
+        if (!cancelled) useValley.getState().set({ fontsReady: true })
+      })
+      .catch(() => {
+        if (!cancelled) useValley.getState().set({ sceneError: 'No pudimos cargar las letras. Vuelve a cargar el jardín.' })
+      })
+    return () => { cancelled = true }
   }, [])
 
   // Close options popover on outside click or Escape
@@ -215,17 +233,30 @@ export default function Overlay() {
             <h1>Valeria</h1>
             <p className="welcome-quote">“Para la dueña de las flores, de parte del dueño del jardín”</p>
             <div className="welcome-actions">
-              <button className="pill primary" onClick={playSong}>
+              <button className="pill primary" onClick={playSong} disabled={!ready || starting} aria-busy={!ready || starting}>
                 {Icon.play}
-                <span>Comenzar recorrido</span>
+                <span>{starting ? 'Iniciando…' : ready ? 'Comenzar recorrido' : 'Preparando jardín…'}</span>
               </button>
             </div>
-            <p className="welcome-hint">
-              Sube el volumen y puedes pasar el cursor por las flores <span className="hint-heart" aria-hidden="true">♥</span>
-            </p>
+            {!ready && !sceneError && !audioError && <p className="welcome-hint" role="status" aria-live="polite">
+              {!sceneReady ? 'Preparando las flores y la luz…' : !fontsReady ? 'Preparando las letras…' : 'Cargando la música…'}
+            </p>}
+            {(sceneError || audioError || playbackError) && <p className="welcome-hint load-error" role="alert">{sceneError || audioError || playbackError}</p>}
+            {(sceneError || audioError) && <button className="pill retry" onClick={() => sceneError ? window.location.reload() : initAutoAudio()}>Volver a cargar</button>}
+            {ready && <p className="welcome-hint">
+              <span className="desktop-hint">Sube el volumen y puedes pasar el cursor por las flores</span>
+              <span className="mobile-hint">Sube el volumen y arrastra para mirar las flores</span>
+              <span className="hint-heart" aria-hidden="true">♥</span>
+            </p>}
           </div>
         </div>
       )}
+
+      <PlaybackStatus
+        started={started} playbackError={playbackError} audioError={audioError}
+        sceneError={sceneError} audioStatus={audioStatus}
+        onRetry={() => sceneError ? window.location.reload() : initAutoAudio()}
+      />
 
       {/* Vertical journey progress line */}
       {showBar && (

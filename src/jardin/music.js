@@ -2,8 +2,8 @@
 // Supports:
 //  1) Automatic preload of /jardin.mp3 if placed in public/jardin.mp3
 //  2) Loading any local audio file (MP3, M4A, WAV, OGG) from the user's device
-//  3) Smooth fallback clock so the full choreographed lyric journey works even before audio is attached
-import { useValley } from '../store'
+//  3) Ready/error states so the journey cannot start before its resources are ready
+import { useValley, isGardenReady } from '../store'
 import { SONG_DUR } from './lyrics'
 
 export const songLive = {
@@ -29,6 +29,17 @@ function ensureAudio() {
         useValley.getState().set({ duration: songLive.duration })
       }
     })
+    const onReady = () => {
+      songLive.hasAudio = true
+      useValley.getState().set({ audioStatus: 'ready', audioError: '', hasAudio: true })
+    }
+    audio.addEventListener('canplay', onReady)
+    audio.addEventListener('canplaythrough', onReady)
+    audio.addEventListener('error', () => {
+      pauseSong()
+      songLive.hasAudio = false
+      useValley.getState().set({ audioStatus: 'error', hasAudio: false, audioError: 'No pudimos preparar la música. Intenta cargarla de nuevo.' })
+    })
     audio.addEventListener('ended', () => {
       songLive.playing = false
       songLive.t = songLive.duration
@@ -38,61 +49,66 @@ function ensureAudio() {
   return audio
 }
 
-/** Check if public/jardin.mp3 exists and preload it automatically */
-let autoChecked = false
-export async function initAutoAudio() {
-  if (autoChecked) return
-  autoChecked = true
-  try {
-    const res = await fetch('/jardin.mp3', { method: 'HEAD' })
-    if (res.ok) {
-      const ct = res.headers.get('content-type') || ''
-      if (ct.startsWith('audio/') || ct.includes('octet-stream')) {
-        const el = ensureAudio()
-        el.src = '/jardin.mp3'
-        el.load()
-        songLive.hasAudio = true
-        useValley.getState().set({ hasAudio: true, audioName: 'jardin.mp3' })
-      }
+/** Download the whole track before enabling the welcome button. */
+let autoAudioPromise = null
+export function initAutoAudio() {
+  if (autoAudioPromise) return autoAudioPromise
+  if (useValley.getState().audioStatus === 'ready') return Promise.resolve()
+  useValley.getState().set({ audioStatus: 'loading', audioError: '', hasAudio: false })
+  songLive.hasAudio = false
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 30000)
+  autoAudioPromise = (async () => {
+    try {
+      const res = await fetch('/jardin.mp3', { signal: controller.signal })
+      if (!res.ok) throw new Error(`Audio HTTP ${res.status}`)
+      const blob = await res.blob()
+      attachAudio(blob, 'jardin.mp3')
+    } catch {
+      useValley.getState().set({ audioStatus: 'error', audioError: 'No pudimos cargar la música. Revisa tu conexión e inténtalo de nuevo.' })
+    } finally {
+      clearTimeout(timeout)
+      autoAudioPromise = null
     }
-  } catch {
-    // no local /jardin.mp3 yet — user can upload or run visual preview
-  }
+  })()
+  return autoAudioPromise
+}
+
+function attachAudio(blob, name) {
+  const el = ensureAudio()
+  el.pause()
+  if (objectUrl) URL.revokeObjectURL(objectUrl)
+  objectUrl = URL.createObjectURL(blob)
+  el.src = objectUrl
+  el.load()
+  useValley.getState().set({ audioName: name })
 }
 
 export function loadAudioFile(file) {
   if (!file) return
-  const el = ensureAudio()
-  if (objectUrl) URL.revokeObjectURL(objectUrl)
-  objectUrl = URL.createObjectURL(file)
-  el.src = objectUrl
-  el.load()
-  songLive.hasAudio = true
-  const wasPlaying = songLive.playing
-  el.addEventListener(
-    'canplay',
-    () => {
-      el.currentTime = Math.max(0, Math.min(el.duration || SONG_DUR, songLive.t - songLive.syncOffset))
-      if (wasPlaying) el.play().catch(() => {})
-    },
-    { once: true }
-  )
-  useValley.getState().set({ hasAudio: true, audioName: file.name })
+  pauseSong()
+  songLive.hasAudio = false
+  useValley.getState().set({ audioStatus: 'loading', audioError: '', hasAudio: false })
+  attachAudio(file, file.name)
 }
 
-export function playSong() {
-  if (songLive.t >= songLive.duration - 0.3) {
-    seekSong(0)
-  }
-  songLive.playing = true
-  if (songLive.hasAudio && audio) {
+export async function playSong() {
+  const state = useValley.getState()
+  if (!isGardenReady(state) || state.starting || !audio || !songLive.hasAudio) return
+  if (songLive.t >= songLive.duration - 0.3) seekSong(0)
+  state.set({ starting: true, playbackError: '' })
+  try {
     const target = Math.max(0, songLive.t - songLive.syncOffset)
-    if (Math.abs(audio.currentTime - target) > 0.25) {
-      try { audio.currentTime = target } catch {}
-    }
-    audio.play().catch(() => {})
+    if (Math.abs(audio.currentTime - target) > 0.25) audio.currentTime = target
+    await audio.play()
+    songLive.playing = true
+    useValley.getState().set({ started: true, playing: true })
+  } catch {
+    songLive.playing = false
+    useValley.getState().set({ playing: false, playbackError: 'No pudo comenzar la música. Pulsa reproducir para intentarlo otra vez.' })
+  } finally {
+    useValley.getState().set({ starting: false })
   }
-  useValley.getState().set({ started: true, playing: true })
 }
 
 export function pauseSong() {
@@ -107,6 +123,7 @@ export function togglePlay() {
 }
 
 export function seekSong(sec) {
+  if (!isGardenReady(useValley.getState())) return
   const clamped = Math.max(0, Math.min(songLive.duration, sec))
   songLive.t = clamped
   songLive.seekVersion++
@@ -143,7 +160,7 @@ export function tickSong(dt) {
       if (Math.abs(diff) > 0.25) songLive.t = target
       else songLive.t += dt + diff * Math.min(1, dt * 12)
       songLive.t = Math.max(0, Math.min(songLive.duration, songLive.t))
-    } else {
+    } else if (!songLive.hasAudio) {
       songLive.t += dt
       if (songLive.t >= songLive.duration) {
         songLive.t = songLive.duration

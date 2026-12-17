@@ -1,61 +1,37 @@
-# 🌸 Her Garden: "she loves flowers… so I coded her a garden that never wilts"
+# Jardín para Valeria
 
-A 20-second 3D reel made **entirely with code**: React + Three.js (React Three Fiber).
+Un jardín musical interactivo dedicado a Valeria, acompañado por **“Jardín” de Jorge Cuéllar**: flores, letras de luciérnagas sincronizadas, atardecer, noche y fuegos artificiales. En los dos coros nocturnos, una estrella aparece y un cohete vuela hacia ella al ritmo de la frase correspondiente.
 
-- The camera spirals down from the sky into a valley of flowers.
-- Golden hour turns into sunset, then a blue night with stars and a rising moon.
-- 950 real flowers (rose, peony, tulip, ranunculus, marigold, lotus, lavender, mogra) each turn into a **glowing night twin**.
-- 200,000 blades of grass grow in tufts.
-- At the end the **fireflies fly in and write "for you"** in the air, with little glowing hearts.
+## Ejecutar
 
-Made by **[@arpita_techai](https://instagram.com/arpita_techai)**
+Con Node.js 18 o posterior:
 
-## Run it (VS Code)
-You need **Node.js 18+** (https://nodejs.org).
-
-```bash
-cd her-garden
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-Then open one of these in Chrome:
+Abre la dirección que imprime Vite. La bienvenida espera a que estén listas la escena, las fuentes y la música antes de habilitar **Comenzar recorrido**. Si falla la carga, ofrece reintentar.
 
-| Link | What you see |
-|---|---|
-| http://localhost:5173/?reel&code | the reel exactly as posted: garden on top, code typing below |
-| http://localhost:5173/?reel | the reel full screen, no code editor |
-| http://localhost:5173/ | the interactive garden: scroll to walk, click a flower |
+- Arrastra para mirar y pasa el cursor por las flores.
+- Espacio reproduce o pausa; las flechas y la rueda recorren la canción.
+- Opciones permite cambiar calidad, estilo de letras y visibilidad del reproductor.
+- En celular, las letras se ajustan al ancho al girar la pantalla. La cámara y la composición de escritorio conservan sus valores originales.
 
-The reel plays by itself and loops every 20 seconds.
-Add `&q=medium` or `&q=low` to the link if your laptop is slow, for example `http://localhost:5173/?reel&code&q=medium`.
+## Verificar y compilar
 
-## Make it yours ✏️
-| What to change | Where |
-|---|---|
-| The words the fireflies write | `src/night/FireflyHearts.jsx`, `text = 'for you'` (try her name!) |
-| The POV text at the start | `src/night/Reel.jsx`, `ReelOverlay` |
-| Day/night timing, colours | `src/night/tod.js` (`todAt`) |
-| The camera move (spiral, orbits) | `src/night/Reel.jsx`, `camPose` |
-| The code that types under the video | `src/night/CodeEditor.jsx`, `SNIPS` |
-| The flowers | `public/night/daynight-atlas.png` (each flower: day image + night twin) |
+Las pruebas requieren Node.js 22.8 o posterior.
 
-## Export it as an MP4 (optional)
-Keep `npm run dev` running, then in a second terminal:
-```bash
-pip install playwright imageio-ffmpeg
-playwright install chromium
-python render.py
+```sh
+npm test
+npm run build
+npm run preview
 ```
-You get `her_garden_reel.mp4` (1080×1920, 30 fps).
 
-## Files
-- `src/night/`: the reel
-  - `Reel.jsx`: camera, timeline and titles
-  - `tod.js`: time of day
-  - `DayNightFlowers.jsx`: the day flowers and their night twins
-  - `RealGrass.jsx`: the grass
-  - `FireflyHearts.jsx`: the fireflies, hearts and "for you"
-  - `NightGrade.jsx`: the moonlight colour grade
-  - `CodeEditor.jsx`: the typing code
-- `src/world/`, `src/garden/`: the valley (terrain, sky, sprites, photo flowers)
+La aplicación compilada está en `dist/`. Se debe servir desde la raíz del dominio; los atlas y la canción se encuentran en `public/`. El parámetro `?q=low` permite probar la calidad baja. `?t=100` abre una previsualización pausada en el segundo 100, después de completar la preparación.
+
+## Origen del proyecto
+
+Proyecto independiente extraído de **Her Garden**, creado por [@arpita_techai](https://instagram.com/arpita_techai), del repositorio [creative-code-reels](https://github.com/Argupta99/creative-code-reels). Se conserva la autoría y el historial de los archivos del jardín; el repositorio local no tiene configurado el remoto original.
+
+El respaldo previo a los ajustes móviles es `cb6674a` en el clon original y `ce009cd` en este historial separado (cambian los hashes al extraer la subcarpeta). Los recursos visuales de la base original permanecen atribuidos a su creadora. La música es de Jorge Cuéllar.

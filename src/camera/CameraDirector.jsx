@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { heightAt } from '../world/terrain'
-import { useValley, live } from '../store'
+import { useValley, live, isGardenReady } from '../store'
 import { windUniforms } from '../shaders/wind'
 import { songCamPose, applySongTime } from '../jardin/choreography'
 import { songLive, seekSong, togglePlay } from '../jardin/music'
@@ -22,6 +22,7 @@ const damp = THREE.MathUtils.damp
  */
 export default function CameraDirector() {
   const { camera, gl, scene } = useThree()
+  const ready = useValley(isGardenReady)
 
   const s = useMemo(
     () => ({
@@ -59,11 +60,12 @@ export default function CameraDirector() {
 
   // Optional ?t=seconds URL jump for quick testing
   useEffect(() => {
+    if (!ready) return
     const q = new URLSearchParams(window.location.search)
     if (q.has('t')) {
       seekSong(Number(q.get('t')) || 0)
     }
-  }, [])
+  }, [ready])
 
   // Interactive controls (hover flowers, drag to look, scroll to scrub, Space to play/pause)
   useEffect(() => {

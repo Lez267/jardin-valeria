@@ -12,3 +12,5 @@ stills/
 !krishna-beats/src/kling.mp4
 work/
 .superpowers/
+
+!public/videos/*.mp4

@@ -27,6 +27,7 @@ function FrameDriver({ exportTime, onReady, onError }) {
       if(cancelled)return
       const driver={
         canvas:gl.domElement,
+        renderer:(()=>{const ctx=gl.getContext(),ext=ctx.getExtension('WEBGL_debug_renderer_info');return ctx.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:ctx.RENDERER)})(),
         warmup(){for(let i=0;i<3;i++){exportTime.current=0;songLive.t=0;advance(i/FPS)}gl.getContext().finish()},
         render(frame){exportTime.current=videoTime(frame);songLive.t=exportTime.current;advance((frame+3)/FPS);gl.getContext().finish()},
       }
@@ -39,7 +40,7 @@ function FrameDriver({ exportTime, onReady, onError }) {
 
 async function encoderConfig(){
   for(const codec of ['avc1.64002a','avc1.42002a','vp09.00.41.08']){
-    const config={codec,width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:32000000,latencyMode:'quality',...(codec.startsWith('avc')?{avc:{format:'annexb'}}:{})}
+    const config={codec,width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:32000000,hardwareAcceleration:'prefer-hardware',latencyMode:'quality',...(codec.startsWith('avc')?{avc:{format:'annexb'}}:{})}
     try{const result=await VideoEncoder.isConfigSupported(config);if(result.supported)return result.config}catch{}
   }
   throw new Error('Este navegador no tiene un codificador compatible con Full HD.')
@@ -74,7 +75,7 @@ export default function ExportApp(){
     value.warmup()
     const ctx=preview.current.getContext('2d')
     compose(ctx,value.canvas,0)
-    setReady(true);setStatus(`Listo: ${WIDTH} × ${HEIGHT} · 60 FPS · calidad alta · caligrafía`)
+    setReady(true);setStatus(`Listo: ${WIDTH} × ${HEIGHT} · 60 FPS · calidad alta · caligrafía · GPU: ${value.renderer}`)
   },[])
 
   async function renderVideo(){

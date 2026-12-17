@@ -1,12 +1,52 @@
 import { create } from 'zustand'
+import { SONG_DUR } from './jardin/lyrics'
+
+const VALID_Q = ['high', 'medium', 'low']
+const VALID_STYLE = ['stars', 'calligraphy']
+
+function initialQuality() {
+  try {
+    const qUrl = new URLSearchParams(window.location.search).get('q')
+    if (VALID_Q.includes(qUrl)) return qUrl
+    const saved = localStorage.getItem('jardin_quality')
+    if (VALID_Q.includes(saved)) return saved
+  } catch {}
+  return 'high'
+}
+
+function initialLyricStyle() {
+  try {
+    const saved = localStorage.getItem('jardin_lyric_style')
+    if (VALID_STYLE.includes(saved)) return saved
+  } catch {}
+  return 'stars'
+}
 
 // tiny shared state for UI <-> 3D. Per-frame values live in refs/uniforms, never here.
 export const useValley = create((set) => ({
-  started: false,      // intro flight finished
-  scrolled: 0,         // 0..1 journey progress (coarse, for the UI)
-  focus: null,         // { name, latin, position } while exploring a flower
-  sound: false,
+  started: false,                  // experience has started (welcome veil dismissed)
+  playing: false,                  // musical journey is playing
+  songTime: 0,                     // coarse seconds (updated ~6x/sec for UI scrubber)
+  duration: SONG_DUR,
+  scrolled: 0,                     // 0..1 journey progress (coarse, for the UI)
+  hasAudio: false,                 // true when an MP3/audio track is loaded
+  audioName: '',                   // filename of loaded audio
+  syncOffset: 0,                   // manual lyric sync offset in seconds
+  lyricStyle: initialLyricStyle(), // 'stars' (Destellos) | 'calligraphy' (Caligrafía)
+  quality: initialQuality(),       // 'high' | 'medium' | 'low'
+  focus: null,                     // { name, latin, position } while exploring a flower
+  sound: false,                    // nature ambience toggle
   set: (p) => set(p),
+  setLyricStyle: (lyricStyle) => {
+    if (!VALID_STYLE.includes(lyricStyle)) return
+    try { localStorage.setItem('jardin_lyric_style', lyricStyle) } catch {}
+    set({ lyricStyle })
+  },
+  setQuality: (quality) => {
+    if (!VALID_Q.includes(quality)) return
+    try { localStorage.setItem('jardin_quality', quality) } catch {}
+    set({ quality })
+  },
 }))
 
 // per-frame shared values (no React re-renders)

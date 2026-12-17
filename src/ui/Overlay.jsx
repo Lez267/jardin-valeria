@@ -1,45 +1,313 @@
+import { useEffect, useRef, useState } from 'react'
 import { useValley } from '../store'
-import { setAmbience } from '../audio/ambience'
+import {
+  initAutoAudio,
+  playSong,
+  togglePlay,
+  seekSong,
+  nudgeSync,
+  restartSong,
+} from '../jardin/music'
+
+const fmt = (sec) => {
+  const s = Math.max(0, Math.floor(sec))
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return `${m}:${r < 10 ? '0' : ''}${r}`
+}
+
+const phaseLabel = (t) => {
+  if (t < 26) return 'Hora dorada'
+  if (t < 55) return 'Atardecer'
+  if (t < 68) return 'Crepúsculo'
+  return 'Noche estrellada'
+}
 
 const Icon = {
-  soundOn: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" /></svg>,
-  soundOff: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9.5l5 5M22 9.5l-5 5" fill="none" /></svg>,
-  full: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" /></svg>,
+  play: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 5.5v13l11-6.5-11-6.5z" stroke="none" />
+    </svg>
+  ),
+  pause: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="6.5" y="5" width="4" height="14" rx="1" stroke="none" />
+      <rect x="13.5" y="5" width="4" height="14" rx="1" stroke="none" />
+    </svg>
+  ),
+  replay: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.5" fill="none" />
+      <path d="M4 4v4.5h4.5" fill="none" />
+    </svg>
+  ),
+  full: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" />
+    </svg>
+  ),
+  sliders: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0" fill="none" />
+      <circle cx="16" cy="7" r="2" fill="none" />
+      <circle cx="10" cy="12" r="2" fill="none" />
+      <circle cx="18" cy="17" r="2" fill="none" />
+    </svg>
+  ),
+  hideBar: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 9l6 6 6-6" fill="none" />
+    </svg>
+  ),
 }
 
 export default function Overlay() {
-  const { started, scrolled, focus, sound, set } = useValley()
-  const toggleSound = () => { setAmbience(!sound); set({ sound: !sound }) }
-  const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())
+  const {
+    started,
+    playing,
+    songTime,
+    duration,
+    scrolled,
+    hasAudio,
+    syncOffset,
+    lyricStyle,
+    quality,
+    setLyricStyle,
+    setQuality,
+  } = useValley()
+
+  const menuRef = useRef()
+  const [showSync, setShowSync] = useState(false)
+  const [showOpts, setShowOpts] = useState(false)
+  const [showBar, setShowBar] = useState(true)
+
+  useEffect(() => {
+    initAutoAudio()
+  }, [])
+
+  // Close options popover on outside click or Escape
+  useEffect(() => {
+    if (!showOpts) return
+    const onDown = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setShowOpts(false)
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowOpts(false)
+    }
+    window.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [showOpts])
+
+  const toggleFull = () =>
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()
+
+  const onScrub = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
+    seekSong(frac * duration)
+  }
+
+  const pct = Math.min(100, Math.max(0, (songTime / Math.max(1, duration)) * 100))
 
   return (
     <div className="ui">
       <header className="bar">
-        <span className="brand">Where flowers dream<small>Step into a world that blooms with life</small></span>
-        <nav>
-          <button className="pill" onClick={toggleSound} aria-pressed={sound} title="Nature sounds">
-            {sound ? Icon.soundOn : Icon.soundOff}<span>{sound ? 'Sound on' : 'Sound off'}</span>
+        <span className="brand">
+          Valeria
+          <small>
+            Para la dueña de las flores · {phaseLabel(songTime)}
+          </small>
+        </span>
+
+        <nav ref={menuRef} className="nav-wrap">
+          <button
+            className={`pill ${showOpts ? 'active' : ''}`}
+            onClick={() => setShowOpts((v) => !v)}
+            aria-expanded={showOpts}
+            title="Opciones de letras, calidad y barra"
+          >
+            {Icon.sliders}
+            <span>Opciones</span>
           </button>
-          <button className="pill icon" onClick={toggleFull} aria-label="Fullscreen" title="Fullscreen">{Icon.full}</button>
+          <button className="pill icon" onClick={toggleFull} aria-label="Pantalla completa" title="Pantalla completa">
+            {Icon.full}
+          </button>
+
+          {showOpts && (
+            <div className="opts-pop" onPointerDown={(e) => e.stopPropagation()}>
+              <div className="opts-group">
+                <span className="opts-label">Estilo de letras</span>
+                <div className="seg">
+                  <button
+                    className={`seg-btn ${lyricStyle === 'stars' ? 'on' : ''}`}
+                    onClick={() => setLyricStyle('stars')}
+                  >
+                    ✦ Destellos
+                  </button>
+                  <button
+                    className={`seg-btn ${lyricStyle === 'calligraphy' ? 'on' : ''}`}
+                    onClick={() => setLyricStyle('calligraphy')}
+                  >
+                    Caligrafía
+                  </button>
+                </div>
+              </div>
+
+              <div className="opts-group">
+                <span className="opts-label">Calidad gráfica</span>
+                <div className="seg">
+                  <button
+                    className={`seg-btn ${quality === 'high' ? 'on' : ''}`}
+                    onClick={() => setQuality('high')}
+                  >
+                    Alta
+                  </button>
+                  <button
+                    className={`seg-btn ${quality === 'medium' ? 'on' : ''}`}
+                    onClick={() => setQuality('medium')}
+                  >
+                    Media
+                  </button>
+                  <button
+                    className={`seg-btn ${quality === 'low' ? 'on' : ''}`}
+                    onClick={() => setQuality('low')}
+                  >
+                    Baja
+                  </button>
+                </div>
+                <span className="opts-tip">Si notas que va lento, elige Media o Baja</span>
+              </div>
+
+              <div className="opts-group">
+                <span className="opts-label">Barra inferior</span>
+                <div className="seg">
+                  <button
+                    className={`seg-btn ${showBar ? 'on' : ''}`}
+                    onClick={() => setShowBar(true)}
+                  >
+                    Visible
+                  </button>
+                  <button
+                    className={`seg-btn ${!showBar ? 'on' : ''}`}
+                    onClick={() => {
+                      setShowBar(false)
+                      setShowSync(false)
+                    }}
+                  >
+                    Oculta
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </nav>
       </header>
 
-      <div className={`scroll-hint ${started && scrolled < 0.02 && !focus ? 'on' : ''}`}>
-        <span className="track"><span className="dot" /></span>
-        <span>Scroll to wander · tap a flower</span>
-      </div>
+      {/* Initial welcome veil over the live animated golden valley */}
+      {!started && (
+        <div className="welcome">
+          <div className="welcome-card">
+            <p className="welcome-for">Para</p>
+            <h1>Valeria</h1>
+            <p className="welcome-quote">“Para la dueña de las flores, de parte del dueño del jardín”</p>
+            <div className="welcome-actions">
+              <button className="pill primary" onClick={playSong}>
+                {Icon.play}
+                <span>Comenzar recorrido</span>
+              </button>
+            </div>
+            <p className="welcome-hint">
+              Sube el volumen y puedes pasar el cursor por las flores <span className="hint-heart" aria-hidden="true">♥</span>
+            </p>
+          </div>
+        </div>
+      )}
 
-      <div className="journey" aria-hidden="true"><span style={{ transform: `scaleY(${scrolled})` }} /></div>
+      {/* Vertical journey progress line */}
+      {showBar && (
+        <div className="journey" aria-hidden="true">
+          <span style={{ transform: `scaleY(${scrolled})` }} />
+        </div>
+      )}
 
-      <div className={`focus-card ${focus ? 'on' : ''}`}>
-        {focus && (
-          <>
-            <strong>{focus.name}</strong>
-            <em>{focus.latin}</em>
-            <button className="pill" onClick={() => set({ focus: null })}>Return to the path</button>
-          </>
-        )}
-      </div>
+      {/* Sleek frosted-glass player & interactive timeline bar (toggleable for clean view) */}
+      {started && showBar && (
+        <div className="player-wrap">
+          {showSync && hasAudio && (
+            <div className="sync-pop">
+              <span>Ajuste letra: {syncOffset >= 0 ? `+${syncOffset.toFixed(2)}s` : `${syncOffset.toFixed(2)}s`}</span>
+              <button className="mini-btn" onClick={() => nudgeSync(-0.1)}>-0.10s</button>
+              <button className="mini-btn" onClick={() => nudgeSync(0.1)}>+0.10s</button>
+              <button className="mini-btn" onClick={() => nudgeSync(-syncOffset)}>0s</button>
+            </div>
+          )}
+
+          <div className="player">
+            <button
+              className="pill icon play-btn"
+              onClick={togglePlay}
+              aria-label={playing ? 'Pausar' : 'Reproducir'}
+              title={playing ? 'Pausar (Espacio)' : 'Reproducir (Espacio)'}
+            >
+              {playing ? Icon.pause : Icon.play}
+            </button>
+
+            <button className="pill icon subtle" onClick={restartSong} aria-label="Reiniciar" title="Reiniciar desde el inicio">
+              {Icon.replay}
+            </button>
+
+            <div className="timeline-box">
+              <span className="time">{fmt(songTime)}</span>
+              <div
+                className="scrubber"
+                onClick={onScrub}
+                role="slider"
+                aria-label="Progreso de la canción"
+                aria-valuenow={Math.round(songTime)}
+                aria-valuemin={0}
+                aria-valuemax={Math.round(duration)}
+              >
+                <div className="scrubber-track">
+                  <div className="scrubber-fill" style={{ width: `${pct}%` }} />
+                  <div className="scrubber-dot" style={{ left: `${pct}%` }} />
+                  <i className="cue-mark" style={{ left: `${(33.47 / duration) * 100}%` }} title="Tú, la dueña de las flores" />
+                  <i className="cue-mark" style={{ left: `${(60.57 / duration) * 100}%` }} title="En mi universo (Noche)" />
+                  <i className="cue-mark" style={{ left: `${(89.62 / duration) * 100}%` }} title="Coro nocturno" />
+                </div>
+              </div>
+              <span className="time">{fmt(duration)}</span>
+            </div>
+
+            {hasAudio && (
+              <button
+                className={`pill subtle sync-btn ${showSync ? 'active' : ''}`}
+                onClick={() => setShowSync((v) => !v)}
+                title="Ajustar sincronización de la letra"
+              >
+                <span>Sync</span>
+              </button>
+            )}
+
+            <button
+              className="pill icon subtle"
+              onClick={() => {
+                setShowBar(false)
+                setShowSync(false)
+              }}
+              aria-label="Ocultar barra inferior"
+              title="Ocultar barra (puedes volver a mostrarla en Opciones)"
+            >
+              {Icon.hideBar}
+            </button>
+          </div>
+
+          <div className="micro-hint">Arrastra para mirar · Pasa el cursor por las flores</div>
+        </div>
+      )}
     </div>
   )
 }

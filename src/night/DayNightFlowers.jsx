@@ -17,27 +17,33 @@ const KINDS = [
 
 /** real-looking flowers by day; as the sun goes down each one turns into its glowing night twin */
 const HERO = 18   // flowers in each bouquet the camera circles
-export default function DayNightFlowers({ count = 950 + HERO * 2, from = 0.165, to = 0.305 }) {
+export default function DayNightFlowers({ count = 950 + HERO * 2, from = 0.165, to = 0.305, bouquets = null }) {
   const tex = useLoader(THREE.TextureLoader, '/night/daynight-atlas.png')
   const mesh = useMemo(() => {
     tex.colorSpace = THREE.SRGBColorSpace
     tex.anisotropy = 8
+    const heroCentres = bouquets && bouquets.length ? bouquets : [arcCentre(ARCS[0]), arcCentre(ARCS[1])]
+    const heroPer = bouquets ? 24 : HERO
+    const heroTotal = heroCentres.length * heroPer
+    const totalCount = Math.max(count, heroTotal + 200)
     const R = rng(4242), g = new THREE.InstancedBufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3))
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2))
     g.setIndex([0, 1, 2, 0, 2, 3])
-    const iPos = new Float32Array(count * 4), iA = new Float32Array(count * 4), iB = new Float32Array(count * 4), iK = new Float32Array(count * 4)
+    const iPos = new Float32Array(totalCount * 4), iA = new Float32Array(totalCount * 4), iB = new Float32Array(totalCount * 4), iK = new Float32Array(totalCount * 4)
     const a = new THREE.Vector3(), b = new THREE.Vector3()
     const tot = KINDS.reduce((s, k) => s + k[1], 0)
     const rect = (r) => [r.u0, 1 - r.v1, r.u1 - r.u0, r.v1 - r.v0]       // texture rows are flipped
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < totalCount; i++) {
       let pick = R() * tot, k = 0
       while (pick > KINDS[k][1]) pick -= KINDS[k++][1]
+      // Keep hero bouquets purely lush blooms (no plain leaves)
+      if (i < heroTotal && KINDS[k][0] === 'leaves') k = Math.floor(R() * (KINDS.length - 1))
       const [name, , [s0, s1], lift] = KINDS[k], at = ATLAS[name]
       let x, z, big = 1
-      if (i < HERO * 2) {           // the bouquets the camera orbits: a tight, slightly larger cluster
-        const C = arcCentre(ARCS[i < HERO ? 0 : 1]), an = R() * Math.PI * 2, rr = Math.sqrt(R()) * 0.75
-        x = C.x + Math.cos(an) * rr; z = C.z + Math.sin(an) * rr; big = 1.2
+      if (i < heroTotal) {           // the bouquets the camera orbits: a tight, slightly larger cluster
+        const C = heroCentres[Math.floor(i / heroPer)], an = R() * Math.PI * 2, rr = Math.sqrt(R()) * 0.85
+        x = C.x + Math.cos(an) * rr; z = C.z + Math.sin(an) * rr; big = 1.24
       } else {
         const u = from + R() * (to - from)
         PATH.getPointAt(u, a); PATH.getTangentAt(u, b)
@@ -49,7 +55,7 @@ export default function DayNightFlowers({ count = 950 + HERO * 2, from = 0.165, 
       iK.set([at.aspect, R(), name === 'leaves' ? 0.6 : 1, R() < 0.5 ? -1 : 1], i * 4)
     }
     for (const [n, arr] of [['iPos', iPos], ['iA', iA], ['iB', iB], ['iK', iK]]) g.setAttribute(n, new THREE.InstancedBufferAttribute(arr, 4))
-    g.instanceCount = count
+    g.instanceCount = totalCount
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: true, alphaTest: 0.5, side: THREE.DoubleSide,
       uniforms: { ...windUniforms, uMap: { value: tex }, uNight: tod.uNight, uDusk: tod.uDusk, uFog: { value: FOG.color } },
@@ -91,6 +97,6 @@ export default function DayNightFlowers({ count = 950 + HERO * 2, from = 0.165, 
     const o = new THREE.Mesh(g, m)
     o.frustumCulled = false
     return o
-  }, [tex, count, from, to])
+  }, [tex, count, from, to, bouquets])
   return <primitive object={mesh} />
 }

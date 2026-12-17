@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import '@fontsource/cormorant-garamond/500-italic.css'
 import '@fontsource/cormorant-garamond/500.css'
+import '@fontsource/great-vibes/400.css'
 import '@fontsource/manrope/400.css'
 import '@fontsource/manrope/600.css'
 import './styles.css'

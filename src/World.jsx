@@ -15,22 +15,28 @@ import { NightGrade } from './night/NightGrade'
 import Fireflies from './night/Fireflies'
 import NightFlowers from './night/NightFlowers'
 import FireflyHearts from './night/FireflyHearts'
+import FireflyLyrics from './night/FireflyLyrics'
+import Fireworks from './night/Fireworks'
 import DayNightFlowers from './night/DayNightFlowers'
 import RealGrass from './night/RealGrass'
 import { ReelDriver, ReelCamera, updateOverlay } from './night/Reel'
+import { tickSong } from './jardin/music'
+import { SONG_BOUQUETS } from './jardin/choreography'
 import * as THREE from 'three'
 
 const QUALITY = {
-  low: { flowers: 0.45, grass: 60000, sprites: 160000, leaves: 90000, butterflies: 14, shadows: 1024, dof: false },
-  medium: { flowers: 0.7, grass: 100000, sprites: 260000, leaves: 160000, butterflies: 18, shadows: 2048, dof: false },
-  high: { flowers: 1, grass: 140000, sprites: 380000, leaves: 240000, butterflies: 24, shadows: 2048, dof: true },
+  low: { flowers: 0.45, grass: 60000, sprites: 160000, leaves: 90000, butterflies: 14, shadows: 1024, dof: false, dayNight: 850, nightF: 520, fireflies: 1200 },
+  medium: { flowers: 0.7, grass: 100000, sprites: 260000, leaves: 160000, butterflies: 18, shadows: 2048, dof: false, dayNight: 1200, nightF: 720, fireflies: 1700 },
+  high: { flowers: 1, grass: 140000, sprites: 380000, leaves: 240000, butterflies: 24, shadows: 2048, dof: true, dayNight: 1600, nightF: 920, fireflies: 2200 },
 }
 
 function Clock() {
-  useFrame((_, dt) => {
-    live.time = REEL ? 40 + reel.t : live.time + Math.min(dt, 0.05)   // reel mode: time comes from the frame number
+  useFrame((_, dtRaw) => {
+    const dt = Math.min(dtRaw, 0.05)
+    live.time = REEL ? 40 + reel.t : live.time + dt   // reel mode: time comes from the frame number
     windUniforms.uTime.value = live.time
     if (REEL) updateOverlay(reel.t)
+    else tickSong(dt)
   }, -10)
   return null
 }
@@ -85,14 +91,24 @@ export default function World({ quality = 'high' }) {
       <DriftingPetals />
       <LightRays />
       {REEL ? <><ReelDriver /><ReelCamera /></> : <CameraDirector />}
-      {REEL && <DayNightFlowers />}
-      <NightFlowers />
-      <Fireflies />
-      {REEL && <FireflyHearts />}
+      {REEL ? (
+        <DayNightFlowers />
+      ) : (
+        <DayNightFlowers count={q.dayNight} from={0.03} to={0.96} bouquets={SONG_BOUQUETS} />
+      )}
+      {REEL ? <NightFlowers /> : <NightFlowers count={q.nightF} from={0.03} to={0.96} />}
+      {REEL ? <Fireflies /> : <Fireflies count={q.fireflies} from={0.02} to={0.97} />}
+      {REEL ? <FireflyHearts /> : <><FireflyLyrics /><Fireworks quality={quality} /></>}
       {FX && <EffectComposer multisampling={4}>
-        {q.dof ? <DepthOfField worldFocusDistance={4.5} worldFocusRange={9} bokehScale={2.2} /> : <></>}
+        {q.dof ? (
+          <DepthOfField
+            worldFocusDistance={REEL ? 4.5 : 5.4}
+            worldFocusRange={REEL ? 9 : 11}
+            bokehScale={REEL ? 2.2 : 1.3}
+          />
+        ) : <></>}
         <NightGrade />
-        <Bloom mipmapBlur luminanceThreshold={0.82} luminanceSmoothing={0.25} intensity={0.45} radius={0.65} />
+        <Bloom mipmapBlur luminanceThreshold={0.82} luminanceSmoothing={0.25} intensity={REEL ? 0.45 : 0.36} radius={REEL ? 0.65 : 0.55} />
         <Vignette eskil={false} offset={0.35} darkness={0.42} />
       </EffectComposer>}
     </>

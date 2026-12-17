@@ -644,9 +644,12 @@ export default function FireflyLyrics() {
     const dt = Math.min(dtRaw, 0.05)
     const t = songLive.t
     const st = state.current
-    const modeVal = useValley.getState().lyricStyle === 'calligraphy' ? 1 : 0
+    const { lyricStyle, lyricParticles } = useValley.getState()
+    const modeVal = lyricStyle === 'calligraphy' ? 1 : 0
     const layoutScale = lyricScale(size.width, size.height, camera.fov)
-    const phone = mobileVisuals(size.width, size.height)
+    const phone = mobileVisuals(size.width, size.height, undefined, undefined, {
+      classicParticles: lyricParticles === 'classic',
+    })
     lettersRef.current?.scale.setScalar(layoutScale)
 
     camera.getWorldDirection(tmp.fwd)

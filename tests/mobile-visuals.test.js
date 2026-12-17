@@ -33,3 +33,16 @@ test('portrait fireworks fit the same horizontal sky composition without stretch
  assert.equal(mobileVisuals(844,390,1,1).fireworkScale,1)
  assert.deepEqual(mobileVisuals(390,844,1,1),p)
 })
+
+test('classic lyric particles option restores original letter sparks on phones without affecting desktop', () => {
+ const phoneClassic=mobileVisuals(844,390,3,1.15,{classicParticles:true})
+ assert.equal(phoneClassic.mobile,true)
+ assert.equal(phoneClassic.lyricSparkGlow,1)
+ assert.equal(phoneClassic.lyricHeightScale,1)
+ assert.equal(phoneClassic.calligraphySparks,1)
+ assert.ok(phoneClassic.bloomIntensity<.36)
+ assert.deepEqual(
+  mobileVisuals(1280,720,2,1.45,{classicParticles:true}),
+  mobileVisuals(1280,720,2,1.45,{classicParticles:false})
+ )
+})

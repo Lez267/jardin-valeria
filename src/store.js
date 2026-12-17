@@ -3,6 +3,7 @@ import { SONG_DUR } from './jardin/lyrics'
 
 const VALID_Q = ['high', 'medium', 'low']
 const VALID_STYLE = ['stars', 'calligraphy']
+const VALID_PARTICLES = ['clean', 'classic']
 
 function initialQuality() {
   try {
@@ -20,6 +21,14 @@ function initialLyricStyle() {
     if (VALID_STYLE.includes(saved)) return saved
   } catch {}
   return 'calligraphy'
+}
+
+function initialLyricParticles() {
+  try {
+    const saved = localStorage.getItem('jardin_lyric_particles_v1')
+    if (VALID_PARTICLES.includes(saved)) return saved
+  } catch {}
+  return 'clean'
 }
 
 // tiny shared state for UI <-> 3D. Per-frame values live in refs/uniforms, never here.
@@ -41,6 +50,7 @@ export const useValley = create((set) => ({
   audioName: '',                   // filename of loaded audio
   syncOffset: 0,                   // manual lyric sync offset in seconds
   lyricStyle: initialLyricStyle(), // 'stars' (Destellos) | 'calligraphy' (Caligrafía)
+  lyricParticles: initialLyricParticles(), // 'clean' (Nítidas en celular) | 'classic' (Clásicas)
   quality: initialQuality(),       // 'high' | 'medium' | 'low'
   performanceTrial: new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('perf') === '1',
   performanceFps: null,
@@ -51,6 +61,11 @@ export const useValley = create((set) => ({
     if (!VALID_STYLE.includes(lyricStyle)) return
     try { localStorage.setItem('jardin_lyric_style_v2', lyricStyle) } catch {}
     set({ lyricStyle })
+  },
+  setLyricParticles: (lyricParticles) => {
+    if (!VALID_PARTICLES.includes(lyricParticles)) return
+    try { localStorage.setItem('jardin_lyric_particles_v1', lyricParticles) } catch {}
+    set({ lyricParticles })
   },
   setQuality: (quality) => {
     if (!VALID_Q.includes(quality)) return

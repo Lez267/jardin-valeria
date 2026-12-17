@@ -65,8 +65,10 @@ export default function Overlay() {
     hasAudio,
     syncOffset,
     lyricStyle,
+    lyricParticles,
     quality,
     setLyricStyle,
+    setLyricParticles,
     setQuality,
     sceneReady,
     fontsReady,
@@ -161,6 +163,27 @@ export default function Overlay() {
                     Caligrafía
                   </button>
                 </div>
+              </div>
+
+              <div className="opts-group">
+                <span className="opts-label">Partículas en letras</span>
+                <div className="seg">
+                  <button
+                    className={`seg-btn ${lyricParticles === 'clean' ? 'on' : ''}`}
+                    aria-pressed={lyricParticles === 'clean'}
+                    onClick={() => setLyricParticles('clean')}
+                  >
+                    Nítidas
+                  </button>
+                  <button
+                    className={`seg-btn ${lyricParticles === 'classic' ? 'on' : ''}`}
+                    aria-pressed={lyricParticles === 'classic'}
+                    onClick={() => setLyricParticles('classic')}
+                  >
+                    Clásicas
+                  </button>
+                </div>
+                <span className="opts-tip">En celular, Clásicas activa las partículas originales sobre las letras.</span>
               </div>
 
               <div className="opts-group">

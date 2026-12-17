@@ -5,7 +5,7 @@ import { mobileVisuals } from '../src/jardin/mobile-visuals.js'
 test('desktop keeps its original brightness, bloom and particle size at every quality', () => {
  for(const [w,h] of [[1024,768],[1280,720],[1440,900],[1920,1080]]) {
   for(const dpr of [1,1.15,1.45,1.75]) {
-   assert.deepEqual(mobileVisuals(w,h,3,dpr),{mobile:false,particleScale:1,lyricGlow:1,bloomIntensity:.36,bloomRadius:.55,fireworkScale:1,fireworkLift:0})
+   assert.deepEqual(mobileVisuals(w,h,3,dpr),{mobile:false,particleScale:1,lyricGlow:1,lyricSparkGlow:1,calligraphySparks:1,bloomIntensity:.36,bloomRadius:.55,fireworkScale:1,fireworkLift:0})
   }
  }
 })
@@ -17,6 +17,8 @@ test('phone particles track the actual render resolution instead of the native h
    assert.equal(profile.mobile,true)
    assert.ok(Math.abs(2*profile.particleScale/dpr-1)<1e-10)
    assert.ok(profile.lyricGlow<1)
+   assert.ok(profile.lyricSparkGlow<1)
+   assert.equal(profile.calligraphySparks,0)
    assert.ok(profile.bloomIntensity<.36)
   }
  }

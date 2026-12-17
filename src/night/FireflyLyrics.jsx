@@ -165,6 +165,8 @@ function createLyricSlot() {
     uPx: { value: Math.min(window.devicePixelRatio, 2) },
     uMode: { value: 0 }, // 0 = full star constellation, 1 = delicate fireflies painting/orbiting calligraphy
     uLayoutScale: { value: 1 },
+    uSparkGlow: { value: 1 },
+    uCalSpark: { value: 1 },
   }
 
   const sparkMat = new THREE.ShaderMaterial({
@@ -174,7 +176,7 @@ function createLyricSlot() {
     blending: THREE.AdditiveBlending,
     uniforms: sparkUniforms,
     vertexShader: /* glsl */ `
-      uniform float uT, uNight, uDusk, uPx, uMode, uLayoutScale;
+      uniform float uT, uNight, uDusk, uPx, uMode, uLayoutScale, uSparkGlow, uCalSpark;
       attribute vec3 aTarget, aDepart, aTime;
       attribute vec4 aS; // xyz seeds, w = accent
       varying float vA, vAccent, vStar, vTwinkle;
@@ -223,15 +225,16 @@ function createLyricSlot() {
           ? (0.55 + 0.85 * pow(tw, 2.0))
           : mix(0.6 + 0.4 * sin(uT * 2.6 + aS.z * 50.0), 0.82 + 0.18 * tw, held);
 
-        // In 'calligraphy' mode, keep ~30% of fireflies flying & gently twinkling so the crisp letters shine through cleanly
+        // In 'calligraphy' mode, keep ~30% of fireflies flying & gently twinkling on desktop; hide on phones for clean legibility
         float calKeep = step(0.68, aS.x);
         float calHold = step(0.86, aS.y) * (0.35 + 0.65 * pow(tw, 2.0));
-        float calBlink = calKeep * mix(calHold, 1.0, clamp(moving * 1.45, 0.0, 1.0));
+        float calBlink = calKeep * mix(calHold, 1.0, clamp(moving * 1.45, 0.0, 1.0)) * uCalSpark;
 
         float blink = mix(starModeBlink, calBlink, uMode);
+        float travelDamp = mix(1.0, mix(1.0, 0.35, moving), step(uSparkGlow, 0.99));
 
         vec4 mv = modelViewMatrix * vec4(posAt(t), 1.0);
-        vA = life * blink * trail * smoothstep(0.4, 1.5, -mv.z);
+        vA = life * blink * trail * travelDamp * smoothstep(0.4, 1.5, -mv.z);
         vAccent = aS.w;
         vStar = isStar;
         vTwinkle = tw;
@@ -242,7 +245,7 @@ function createLyricSlot() {
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uNight, uDusk, uMode;
+      uniform float uNight, uDusk, uMode, uSparkGlow;
       varying float vA, vAccent, vStar, vTwinkle;
       void main() {
         vec2 uv = gl_PointCoord - 0.5;
@@ -265,7 +268,7 @@ function createLyricSlot() {
         vec3 starWhite = vec3(1.0, 0.97, 0.86);
         vec3 col = mix(mix(gold, rose, vAccent * 0.28), starWhite, vStar * 0.55);
 
-        float energy = mix(2.6, 7.6, uNight) * (1.0 + uDusk * 0.25);
+        float energy = mix(2.6, 7.6, uNight) * (1.0 + uDusk * 0.25) * uSparkGlow;
         gl_FragColor = vec4(col * shape * vA * energy, 1.0);
       }
     `,
@@ -674,6 +677,8 @@ export default function FireflyLyrics() {
       s.sparkUniforms.uT.value = t
       s.sparkUniforms.uMode.value = modeVal
       s.sparkUniforms.uLayoutScale.value = layoutScale
+      s.sparkUniforms.uSparkGlow.value = phone.lyricSparkGlow
+      s.sparkUniforms.uCalSpark.value = phone.calligraphySparks
     }
     hearts.uniforms.uT.value = t
     hearts.uniforms.uIntensity.value = heartsIntensityAt(t)

@@ -8,6 +8,6 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), exportBridge(), ...(mode === 'single' ? [viteSingleFile()] : [])],
   build: {
     assetsInlineLimit: mode === 'single' ? 100_000_000 : 4096,
-    ...(mode === 'single' ? {} : { rollupOptions: { input: { main: 'index.html', export: 'export.html' } } }),
+    ...(mode === 'single' ? {} : { rollupOptions: { input: mode === 'site' ? { main: 'index.html' } : { main: 'index.html', export: 'export.html' } } }),
   },
 }))

@@ -8,6 +8,8 @@ test('local export accepts only the expected render filenames',()=>{
  assert.equal(exportName('horizontal-prueba-12s-4k.png'),'horizontal-prueba-12s-4k.png')
  assert.equal(exportName('horizontal-prueba-12s-4k-f0479.png'),'horizontal-prueba-12s-4k-f0479.png')
  assert.equal(exportName('horizontal-prueba-12s-4k-f0720.png'),null)
+ assert.equal(exportName('horizontal-completo-f8755.png'),'horizontal-completo-f8755.png')
+ assert.equal(exportName('horizontal-completo-f8756.png'),null)
  for(const bad of ['../../secret','anything.mp4','horizontal-prueba-12s.h264/extra','vertical-completo.h264?x=1'])assert.equal(exportName(bad),null)
 })
 import { exportMiddleware } from '../scripts/export-bridge.js'

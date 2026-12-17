@@ -12,10 +12,14 @@ const PARAMS=new URLSearchParams(location.search)
 const PORTRAIT=PARAMS.get('format')==='vertical'
 const SAMPLE=PARAMS.get('sample')==='1'
 const SAVE_LOCAL=PARAMS.get('save')==='1'
-const PNG_FRAMES=PARAMS.get('capture')==='png'&&SAMPLE&&SAVE_LOCAL
+const PNG_FRAMES=PARAMS.get('capture')==='png'&&SAVE_LOCAL
 const OUTPUT=exportSettings(PARAMS)
 const RENDER_FRAMES=SAMPLE?12*VIDEO_FPS:VIDEO_FRAMES
 const WIDTH=OUTPUT.width, HEIGHT=OUTPUT.height, FPS=VIDEO_FPS
+const DIAGNOSTIC_NAME=`${PORTRAIT?'vertical':'horizontal'}-${SAMPLE?'prueba-12s':'completo'}${OUTPUT.suffix}.png`
+function diagnostic(stage,details={}){
+ if(SAVE_LOCAL)fetch(`/__jardin_export/state?name=${DIAGNOSTIC_NAME}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({frame:0,total:RENDER_FRAMES,stage,...details})}).catch(()=>{})
+}
 
 class ExportBoundary extends Component {
   state={error:''}
@@ -75,8 +79,11 @@ function compose(ctx,canvas,t){
 export default function ExportApp(){
   const exportTime=useRef(0),driver=useRef(null),preview=useRef(null),cancel=useRef(false)
   const [ready,setReady]=useState(false),[running,setRunning]=useState(false),[progress,setProgress]=useState(0),[status,setStatus]=useState('Preparando flores, luces y letras…'),[download,setDownload]=useState(null),[error,setError]=useState(''),[captured,setCaptured]=useState(false)
+  const onError=useCallback(message=>{setError(message);diagnostic('error',{error:message})},[])
+  useEffect(()=>{diagnostic('loading')},[])
   const onReady=useCallback((value)=>{
     driver.current=value
+    diagnostic('warming',{gpu:value.renderer})
     value.warmup()
     const ctx=preview.current.getContext('2d')
     compose(ctx,value.canvas,0)
@@ -85,7 +92,7 @@ export default function ExportApp(){
 
   async function renderVideo(){
     if(!driver.current||running)return
-    if(PARAMS.get('gpu')==='rtx'&&!/NVIDIA|GeForce/i.test(driver.current.renderer)){setError('Esta ventana no usa la NVIDIA. Abre el render con la gráfica dedicada.');return}
+    if(PARAMS.get('gpu')==='rtx'&&!/NVIDIA|GeForce/i.test(driver.current.renderer)){onError('Esta ventana no usa la NVIDIA. Abre el render con la gráfica dedicada.');return}
     if(!PNG_FRAMES&&!('VideoEncoder' in window)){setError('Este navegador no admite exportación con WebCodecs.');return}
     setRunning(true);setError('');setProgress(0);cancel.current=false
     const parts=[]
@@ -95,7 +102,7 @@ export default function ExportApp(){
     const start=performance.now()
     try{
       if(PNG_FRAMES){
-        const base=`${PORTRAIT?'vertical':'horizontal'}-prueba-12s${OUTPUT.suffix}`
+        const base=`${PORTRAIT?'vertical':'horizontal'}-${SAMPLE?'prueba-12s':'completo'}${OUTPUT.suffix}`
         localName=base+'.png'
         await report(0,'capturing')
         const ctx=preview.current.getContext('2d')
@@ -112,7 +119,7 @@ export default function ExportApp(){
           if((frame+1)%60===0)await report(frame+1,'capturing')
         }
         await report(RENDER_FRAMES,'captured');setCaptured(true)
-        setStatus('Fotogramas PNG originales guardados. Listos para codificar con FFmpeg y comparar la calidad.')
+        setStatus('Captura completa. Los fotogramas originales se han enviado para codificar con FFmpeg.')
         return
       }
       const config=await encoderConfig(),h264=config.codec.startsWith('avc')
@@ -165,8 +172,8 @@ export default function ExportApp(){
   useEffect(()=>{if(ready&&PARAMS.get('auto')==='1'&&!cancel.current){cancel.current=true;renderVideo()}},[ready])
 
   return <>
-    <div className="render-surface" style={{width:OUTPUT.viewportWidth,height:OUTPUT.viewportHeight}}><ExportBoundary onError={setError}><Canvas frameloop="never" dpr={OUTPUT.dpr} shadows gl={{preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.05}} camera={{fov:55,near:.05,far:2000,position:[26,46,118]}}>
-      <Suspense fallback={null}><World quality="high" performanceTrial={false} exportTime={exportTime}/><FrameDriver exportTime={exportTime} onReady={onReady} onError={setError}/></Suspense>
+    <div className="render-surface" style={{width:OUTPUT.viewportWidth,height:OUTPUT.viewportHeight}}><ExportBoundary onError={onError}><Canvas frameloop="never" dpr={OUTPUT.dpr} shadows gl={{preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.05}} camera={{fov:55,near:.05,far:2000,position:[26,46,118]}}>
+      <Suspense fallback={null}><World quality="high" performanceTrial={false} exportTime={exportTime}/><FrameDriver exportTime={exportTime} onReady={onReady} onError={onError}/></Suspense>
     </Canvas></ExportBoundary></div>
     <main>
       <h1>Jardín para Valeria</h1>

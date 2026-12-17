@@ -7,8 +7,8 @@ import { Transform } from 'node:stream'
 
 export function exportName(name){
  if(/^(horizontal|vertical)-(prueba-12s|completo)(-4k)?\.(h264|ivf|png)$/.test(name||''))return name
- const frame=/^(horizontal|vertical)-prueba-12s(-4k)?-f(\d{4})\.png$/.exec(name||'')
- return frame&&Number(frame[3])<720?name:null
+ const frame=/^(horizontal|vertical)-(prueba-12s|completo)(-4k)?-f(\d{4})\.png$/.exec(name||'')
+ return frame&&Number(frame[4])<(frame[2]==='completo'?8756:720)?name:null
 }
 export function exportMiddleware(root=join(tmpdir(),'jardin-exports')){
  return async(req,res,next)=>{

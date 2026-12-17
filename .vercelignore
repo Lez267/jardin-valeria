@@ -1,0 +1,9 @@
+node_modules/
+work/
+stills/
+dist/
+dist-single/
+public/videos/
+.git/
+.env*
+__pycache__/

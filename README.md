@@ -36,17 +36,22 @@ Proyecto independiente extraído de **Her Garden**, creado por [@arpita_techai](
 
 El respaldo previo a los ajustes móviles es `cb6674a` en el clon original y `ce009cd` en este historial separado (cambian los hashes al extraer la subcarpeta). Los recursos visuales de la base original permanecen atribuidos a su creadora. La música es de Jorge Cuéllar.
 
-## Recorrido y animación en video
+## Publicar en Vercel
 
-La bienvenida mantiene **Comenzar recorrido** y añade **Ver animación**. El recorrido inicia en **Baja**, **Caligrafía** y **Original**; Alta, Media, Destellos y el resto de opciones siguen disponibles. Las elecciones nuevas de calidad y letras se recuerdan en ese navegador. La prueba de fluidez es reversible y no se guarda.
+Importa `Lez267/jardin-valeria` desde GitHub y elige la rama `main`. Vercel reconoce Vite; `vercel.json` configura la compilación y la carpeta de salida. No hacen falta variables de entorno para el recorrido.
 
-El video usa controles nativos y detiene la escena 3D mientras se reproduce. Se elige la versión vertical en una pantalla más alta que ancha, y la horizontal para computadora o celular girado. Al cambiar de orientación mantiene el segundo y el estado de reproducción; algunos navegadores pueden pedir pulsar reproducir de nuevo.
+Esta versión ofrece **Comenzar recorrido**, sin botones ni enlaces a videos. Inicia en **Baja**, **Caligrafía** y **Original**; Alta, Media, Destellos y las demás opciones siguen disponibles. Las elecciones de calidad y letras se recuerdan en ese navegador. La prueba de fluidez es reversible y no se guarda.
 
-Los archivos servidos por la web son `public/videos/jardin-valeria-horizontal.mp4` y `public/videos/jardin-valeria-vertical.mp4`. Ambos conservan 60 FPS, Full HD y el aspecto de la escena Alta/Caligrafía/Original. El reproductor usará la copia maestra directamente, sin una segunda recodificación para reducir el tamaño.
+La compilación de Vercel incluye únicamente la página del jardín. El exportador es una herramienta local y los videos renderizados se mantienen fuera del repositorio y del despliegue. La opción de video se incorporará después de terminar el render y alojarlo.
 
-Para comprobar primero el detalle, añade `&sample=1` al exportador vertical o `?sample=1` al horizontal: genera una muestra de 12 segundos. El render interno usa el 175 % de resolución y el codificador 32 Mbps; la salida sigue siendo Full HD a 60 FPS. La cámara, la iluminación y los efectos son los del perfil Alta/Original.
+Para comprobar esta misma compilación localmente:
 
-Para volver al estado anterior a la prueba de resolución está el tag `antes-prueba-optimizacion`. La rama `prueba/rendimiento` conserva la comparación.
+```sh
+npm run build -- --mode site
+npm run preview
+```
+
+Para volver al estado anterior a la prueba de resolución está el tag `antes-prueba-optimizacion`.
 
 ## Regenerar los videos
 

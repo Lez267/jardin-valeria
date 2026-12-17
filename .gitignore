@@ -13,4 +13,4 @@ stills/
 work/
 .superpowers/
 
-!public/videos/*.mp4
+.vercel/

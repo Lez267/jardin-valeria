@@ -4,7 +4,6 @@ import PlaybackStatus from './PlaybackStatus'
 import {
   initAutoAudio,
   playSong,
-  pauseSong,
   togglePlay,
   seekSong,
   nudgeSync,
@@ -125,11 +124,6 @@ export default function Overlay() {
     seekSong(frac * duration)
   }
 
-  const openVideo = () => {
-    pauseSong()
-    useValley.getState().set({viewMode:'video'})
-  }
-
   const pct = Math.min(100, Math.max(0, (songTime / Math.max(1, duration)) * 100))
 
   return (
@@ -195,8 +189,6 @@ export default function Overlay() {
                     Baja
                   </button>
                 </div>
-                <span className="opts-tip">Si el recorrido va lento, puedes ver la animación en video.</span>
-                <button className="pill" onClick={openVideo} disabled={starting}>Ver animación</button>
               </div>
 
               <div className="opts-group">
@@ -249,9 +241,7 @@ export default function Overlay() {
                 {Icon.play}
                 <span>{starting ? 'Iniciando…' : ready ? 'Comenzar recorrido' : 'Preparando jardín…'}</span>
               </button>
-              <button className="pill" onClick={openVideo} disabled={starting}>{Icon.play}<span>Ver animación</span></button>
             </div>
-            <p className="welcome-hint">Si el recorrido va lento, el video te permite disfrutarlo con fluidez.</p>
             {!ready && !sceneError && !audioError && <p className="welcome-hint" role="status" aria-live="polite">
               {!sceneReady ? 'Preparando las flores y la luz…' : !fontsReady ? 'Preparando las letras…' : 'Cargando la música…'}
             </p>}

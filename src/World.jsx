@@ -1,5 +1,4 @@
 import { useFrame } from '@react-three/fiber'
-import { EffectComposer, Bloom, Vignette, DepthOfField } from '@react-three/postprocessing'
 import { useRef } from 'react'
 import { Terrain, Grass, SpriteFlowers, LeafSprites, SpriteScale, Sky, Clouds, SUN, FOG } from './world/Landscape'
 import { Pollen, DriftingPetals, LightRays } from './world/Atmosphere'
@@ -11,7 +10,7 @@ import CameraDirector from './camera/CameraDirector'
 import { windUniforms } from './shaders/wind'
 import { live } from './store'
 import { REEL, reel, tod } from './night/tod'
-import { NightGrade } from './night/NightGrade'
+import GardenEffects from './night/GardenEffects'
 import Fireflies from './night/Fireflies'
 import NightFlowers from './night/NightFlowers'
 import FireflyHearts from './night/FireflyHearts'
@@ -24,6 +23,8 @@ import { ReelDriver, ReelCamera, updateOverlay } from './night/Reel'
 import { tickSong } from './jardin/music'
 import { SONG_BOUQUETS } from './jardin/choreography'
 import * as THREE from 'three'
+import RenderTuning from './jardin/RenderTuning'
+import { renderProfile } from './jardin/render-profile'
 
 const QUALITY = {
   low: { flowers: 0.45, grass: 60000, sprites: 160000, leaves: 90000, butterflies: 14, shadows: 1024, dof: false, dayNight: 850, nightF: 520, fireflies: 1200 },
@@ -67,11 +68,13 @@ function Sun({ mapSize }) {
 
 const FX = new URLSearchParams(window.location.search).get('fx') !== '0' // ?fx=0 turns off post effects (debugging)
 
-export default function World({ quality = 'high' }) {
+export default function World({ quality = 'high', performanceTrial = false }) {
   const q = QUALITY[quality] || QUALITY.high
+  const profile = renderProfile(quality, window.devicePixelRatio, performanceTrial)
   return (
     <>
       <Clock />
+      {!REEL && <RenderTuning quality={quality} optimized={performanceTrial} />}
       <SpriteScale />
       <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />
       <hemisphereLight args={['#ffd9b4', '#4f6a2a', 1.05]} />
@@ -100,18 +103,7 @@ export default function World({ quality = 'high' }) {
       {REEL ? <NightFlowers /> : <NightFlowers count={q.nightF} from={0.03} to={0.96} />}
       {REEL ? <Fireflies /> : <Fireflies count={q.fireflies} from={0.02} to={0.97} />}
       {REEL ? <FireflyHearts /> : <><FireflyLyrics /><Fireworks quality={quality} /><StarFlight /></>}
-      {FX && <EffectComposer multisampling={4}>
-        {q.dof ? (
-          <DepthOfField
-            worldFocusDistance={REEL ? 4.5 : 5.4}
-            worldFocusRange={REEL ? 9 : 11}
-            bokehScale={REEL ? 2.2 : 1.3}
-          />
-        ) : <></>}
-        <NightGrade />
-        <Bloom mipmapBlur luminanceThreshold={0.82} luminanceSmoothing={0.25} intensity={REEL ? 0.45 : 0.36} radius={REEL ? 0.65 : 0.55} />
-        <Vignette eskil={false} offset={0.35} darkness={0.42} />
-      </EffectComposer>}
+      {FX && <GardenEffects dof={q.dof} multisampling={profile.multisampling} />}
     </>
   )
 }

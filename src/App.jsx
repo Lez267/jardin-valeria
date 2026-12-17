@@ -7,6 +7,7 @@ import { REEL, CODE, SCENE_H } from './night/tod'
 import { CodeEditor } from './night/CodeEditor'
 import { ReelOverlay } from './night/Reel'
 import { useValley } from './store'
+import { renderProfile } from './jardin/render-profile'
 
 class SceneBoundary extends Component {
   state = { failed: false }
@@ -28,6 +29,8 @@ function SceneReady() {
 
 export default function App() {
   const quality = useValley((s) => s.quality)
+  const performanceTrial = useValley((s) => s.performanceTrial)
+  const profile = renderProfile(quality, window.devicePixelRatio, performanceTrial && !REEL)
 
   return (
     <>
@@ -35,12 +38,12 @@ export default function App() {
         <SceneBoundary><Canvas
           frameloop={REEL ? 'never' : 'always'}
           shadows
-          dpr={[1, quality === 'low' ? 1.15 : quality === 'medium' ? 1.45 : 1.75]}
+          dpr={performanceTrial && !REEL ? profile.dpr : [1, quality === 'low' ? 1.15 : quality === 'medium' ? 1.45 : 1.75]}
           gl={{ preserveDrawingBuffer: REEL, antialias: false, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
           camera={{ fov: CODE ? 48 : 55, near: 0.05, far: 2000, position: [26, 46, 118] }}
         >
           <Suspense fallback={null}>
-            <World quality={quality} />
+            <World quality={quality} performanceTrial={performanceTrial && !REEL} />
             {!REEL && <SceneReady />}
           </Suspense>
         </Canvas></SceneBoundary>

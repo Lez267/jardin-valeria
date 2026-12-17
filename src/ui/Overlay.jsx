@@ -75,6 +75,8 @@ export default function Overlay() {
     sceneError,
     playbackError,
     starting,
+    performanceTrial,
+    performanceFps,
   } = useValley()
   const ready = isGardenReady({ sceneReady, fontsReady, audioStatus, sceneError })
 
@@ -191,6 +193,18 @@ export default function Overlay() {
                   </button>
                 </div>
                 <span className="opts-tip">Si notas que va lento, elige Media o Baja</span>
+              </div>
+
+              <div className="opts-group">
+                <span className="opts-label">Prueba de fluidez</span>
+                <div className="seg">
+                  <button className={`seg-btn ${!performanceTrial ? 'on' : ''}`} aria-pressed={!performanceTrial}
+                    onClick={() => useValley.getState().set({ performanceTrial: false, performanceFps: null })}>Original</button>
+                  <button className={`seg-btn ${performanceTrial ? 'on' : ''}`} aria-pressed={performanceTrial}
+                    onClick={() => useValley.getState().set({ performanceTrial: true, performanceFps: null })}>Prueba fluida</button>
+                </div>
+                <span className="opts-tip">Misma escena; resolución interna algo menor.</span>
+                <span className="opts-tip">{performanceFps === null ? 'Midiendo rendimiento…' : `Rendimiento aproximado: ${performanceFps} FPS`}</span>
               </div>
 
               <div className="opts-group">

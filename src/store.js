@@ -41,6 +41,8 @@ export const useValley = create((set) => ({
   syncOffset: 0,                   // manual lyric sync offset in seconds
   lyricStyle: initialLyricStyle(), // 'stars' (Destellos) | 'calligraphy' (Caligrafía)
   quality: initialQuality(),       // 'high' | 'medium' | 'low'
+  performanceTrial: new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('perf') === '1',
+  performanceFps: null,
   focus: null,                     // { name, latin, position } while exploring a flower
   sound: false,                    // nature ambience toggle
   set: (p) => set(p),

@@ -17,13 +17,6 @@ const fmt = (sec) => {
   return `${m}:${r < 10 ? '0' : ''}${r}`
 }
 
-const phaseLabel = (t) => {
-  if (t < 26) return 'Hora dorada'
-  if (t < 55) return 'Atardecer'
-  if (t < 68) return 'Crepúsculo'
-  return 'Noche estrellada'
-}
-
 const Icon = {
   play: (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -137,7 +130,7 @@ export default function Overlay() {
         <span className="brand">
           Valeria
           <small>
-            Para la dueña de las flores · {phaseLabel(songTime)}
+            Para la dueña de las flores
           </small>
         </span>
 
@@ -231,6 +224,7 @@ export default function Overlay() {
           <div className="welcome-card">
             <p className="welcome-for">Para</p>
             <h1>Valeria</h1>
+            <p className="welcome-anniversary">Felices 8 meses</p>
             <p className="welcome-quote">“Para la dueña de las flores, de parte del dueño del jardín”</p>
             <div className="welcome-actions">
               <button className="pill primary" onClick={playSong} disabled={!ready || starting} aria-busy={!ready || starting}>

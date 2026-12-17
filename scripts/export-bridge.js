@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os'
 import { pipeline } from 'node:stream/promises'
 import { Transform } from 'node:stream'
 
-export const exportName=name=>/^(horizontal|vertical)-(prueba-12s|completo)\.(h264|ivf)$/.test(name||'')?name:null
+export function exportName(name){
+ if(/^(horizontal|vertical)-(prueba-12s|completo)(-4k)?\.(h264|ivf|png)$/.test(name||''))return name
+ const frame=/^(horizontal|vertical)-prueba-12s(-4k)?-f(\d{4})\.png$/.exec(name||'')
+ return frame&&Number(frame[3])<720?name:null
+}
 export function exportMiddleware(root=join(tmpdir(),'jardin-exports')){
  return async(req,res,next)=>{
   const url=new URL(req.url,'http://localhost')

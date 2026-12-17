@@ -6,13 +6,16 @@ import { songLive } from './music'
 import { SONG_DUR } from './lyrics'
 import { VIDEO_FPS, VIDEO_FRAMES, videoTime, videoTimestamp } from './video-timing'
 import { renderWithContext } from './export-context'
+import { exportSettings } from './export-settings'
 
 const PARAMS=new URLSearchParams(location.search)
 const PORTRAIT=PARAMS.get('format')==='vertical'
 const SAMPLE=PARAMS.get('sample')==='1'
 const SAVE_LOCAL=PARAMS.get('save')==='1'
+const PNG_FRAMES=PARAMS.get('capture')==='png'&&SAMPLE&&SAVE_LOCAL
+const OUTPUT=exportSettings(PARAMS)
 const RENDER_FRAMES=SAMPLE?12*VIDEO_FPS:VIDEO_FRAMES
-const WIDTH=PORTRAIT?1080:1920, HEIGHT=PORTRAIT?1920:1080, FPS=VIDEO_FPS
+const WIDTH=OUTPUT.width, HEIGHT=OUTPUT.height, FPS=VIDEO_FPS
 
 class ExportBoundary extends Component {
   state={error:''}
@@ -41,11 +44,11 @@ function FrameDriver({ exportTime, onReady, onError }) {
 }
 
 async function encoderConfig(){
-  for(const acceleration of ['prefer-hardware','no-preference'])for(const codec of ['avc1.64002a','avc1.42002a','vp09.00.41.08']){
-    const config={codec,width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:32000000,hardwareAcceleration:acceleration,latencyMode:'quality',...(codec.startsWith('avc')?{avc:{format:'annexb'}}:{})}
+  for(const acceleration of ['prefer-hardware','no-preference'])for(const codec of [`avc1.6400${OUTPUT.codecLevel}`,`avc1.4200${OUTPUT.codecLevel}`,OUTPUT.suffix?'vp09.00.51.08':'vp09.00.41.08']){
+    const config={codec,width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:OUTPUT.bitrate,hardwareAcceleration:acceleration,latencyMode:'quality',...(codec.startsWith('avc')?{avc:{format:'annexb'}}:{})}
     try{const result=await VideoEncoder.isConfigSupported(config);if(result.supported)return result.config}catch{}
   }
-  throw new Error('Este navegador no tiene un codificador compatible con Full HD.')
+  throw new Error('Este navegador no tiene un codificador compatible con la resolución elegida.')
 }
 
 function ivfHeader(frames){
@@ -59,19 +62,20 @@ function compose(ctx,canvas,t){
   ctx.clearRect(0,0,WIDTH,HEIGHT)
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
   ctx.drawImage(canvas,0,0,WIDTH,HEIGHT)
-  ctx.save();ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=8;ctx.shadowOffsetY=2
-  ctx.fillStyle='#fff6e7';ctx.font='italic 500 34px "Cormorant Garamond"';ctx.fillText('Valeria',48,53)
-  ctx.font='400 16px Manrope';ctx.fillText('Para la dueña de las flores',48,81)
+  const scale=WIDTH/OUTPUT.viewportWidth
+  ctx.save();ctx.scale(scale,scale);ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=8*scale;ctx.shadowOffsetY=2*scale
+  ctx.fillStyle='#fff6e7';ctx.font='italic 500 25px "Cormorant Garamond"';ctx.fillText('Valeria',34,46)
+  ctx.font='400 12px Manrope';ctx.fillText('Para la dueña de las flores',34,66)
   const alpha=Math.max(0,Math.min(1,t/.3))*Math.max(0,Math.min(1,(2.25-t)/.6))
   if(alpha>0){
-    ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.fillStyle='#ffe0a2';ctx.font='500 62px "Great Vibes"';ctx.fillText('Felices 8 meses',WIDTH/2,HEIGHT*.27)
+    ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.fillStyle='#ffe0a2';ctx.font='500 62px "Great Vibes"';ctx.fillText('Felices 8 meses',OUTPUT.viewportWidth/2,OUTPUT.viewportHeight*.27)
   }
   ctx.restore()
 }
 
 export default function ExportApp(){
   const exportTime=useRef(0),driver=useRef(null),preview=useRef(null),cancel=useRef(false)
-  const [ready,setReady]=useState(false),[running,setRunning]=useState(false),[progress,setProgress]=useState(0),[status,setStatus]=useState('Preparando flores, luces y letras…'),[download,setDownload]=useState(null),[error,setError]=useState('')
+  const [ready,setReady]=useState(false),[running,setRunning]=useState(false),[progress,setProgress]=useState(0),[status,setStatus]=useState('Preparando flores, luces y letras…'),[download,setDownload]=useState(null),[error,setError]=useState(''),[captured,setCaptured]=useState(false)
   const onReady=useCallback((value)=>{
     driver.current=value
     value.warmup()
@@ -83,7 +87,7 @@ export default function ExportApp(){
   async function renderVideo(){
     if(!driver.current||running)return
     if(PARAMS.get('gpu')==='rtx'&&!/NVIDIA|GeForce/i.test(driver.current.renderer)){setError('Esta ventana no usa la NVIDIA. Abre el render con la gráfica dedicada.');return}
-    if(!('VideoEncoder' in window)){setError('Este navegador no admite exportación con WebCodecs.');return}
+    if(!PNG_FRAMES&&!('VideoEncoder' in window)){setError('Este navegador no admite exportación con WebCodecs.');return}
     setRunning(true);setError('');setProgress(0);cancel.current=false
     const parts=[]
     let localName=''
@@ -91,8 +95,29 @@ export default function ExportApp(){
     let encoder,failure=null,encoded=0
     const start=performance.now()
     try{
+      if(PNG_FRAMES){
+        const base=`${PORTRAIT?'vertical':'horizontal'}-prueba-12s${OUTPUT.suffix}`
+        localName=base+'.png'
+        await report(0,'capturing')
+        const ctx=preview.current.getContext('2d')
+        for(let frame=0;frame<RENDER_FRAMES;frame++){
+          if(cancel.current)throw Error('Captura cancelada')
+          driver.current.render(frame)
+          compose(ctx,driver.current.canvas,videoTime(frame))
+          const blob=await new Promise((resolve,reject)=>preview.current.toBlob(value=>value?resolve(value):reject(Error('No se pudo capturar el fotograma PNG')),'image/png'))
+          const name=`${base}-f${String(frame).padStart(4,'0')}.png`
+          const response=await fetch(`/__jardin_export/save?name=${name}`,{method:'POST',headers:{'Content-Type':'image/png'},body:blob})
+          if(!response.ok)throw Error('No se pudo guardar el fotograma PNG; revisa el espacio disponible')
+          setProgress(frame+1)
+          setStatus(`${frame+1} / ${RENDER_FRAMES} fotogramas PNG sin pérdida · ${WIDTH} × ${HEIGHT} · 60 FPS`)
+          if((frame+1)%60===0)await report(frame+1,'capturing')
+        }
+        await report(RENDER_FRAMES,'captured');setCaptured(true)
+        setStatus('Fotogramas PNG originales guardados. Listos para codificar con FFmpeg y comparar la calidad.')
+        return
+      }
       const config=await encoderConfig(),h264=config.codec.startsWith('avc')
-      localName=`${PORTRAIT?'vertical':'horizontal'}-${SAMPLE?'prueba-12s':'completo'}.${h264?'h264':'ivf'}`
+      localName=`${PORTRAIT?'vertical':'horizontal'}-${SAMPLE?'prueba-12s':'completo'}${OUTPUT.suffix}.${h264?'h264':'ivf'}`
       await report(0,'rendering')
       setStatus(`Renderizando ${RENDER_FRAMES} fotogramas · ${h264?'H.264':'VP9'}`)
       encoder=new VideoEncoder({
@@ -132,7 +157,7 @@ export default function ExportApp(){
         await report(encoded,'saved')
       }
       const url=URL.createObjectURL(blob)
-      setDownload({url,name:`jardin-valeria-${PORTRAIT?'vertical':'horizontal'}-${SAMPLE?'prueba-12s':'completo'}-60fps.${h264?'h264':'ivf'}`})
+      setDownload({url,name:`jardin-valeria-${PORTRAIT?'vertical':'horizontal'}-${SAMPLE?'prueba-12s':'completo'}${OUTPUT.suffix}-60fps.${h264?'h264':'ivf'}`})
       setStatus(`Render completo: ${encoded} fotogramas, ${SAMPLE?'12.00':SONG_DUR.toFixed(2)} segundos. Listo para añadir la música.`)
     }catch(err){setError(String(err.message||err));await report(progress,'error').catch(()=>{})}
     finally{if(encoder&&encoder.state!=='closed')encoder.close();setRunning(false)}
@@ -141,14 +166,14 @@ export default function ExportApp(){
   useEffect(()=>{if(ready&&PARAMS.get('auto')==='1'&&!cancel.current){cancel.current=true;renderVideo()}},[ready])
 
   return <>
-    <div className="render-surface" style={{width:PORTRAIT?540:WIDTH,height:PORTRAIT?960:HEIGHT}}><ExportBoundary onError={setError}><Canvas frameloop="never" dpr={PORTRAIT?3.5:1.75} shadows gl={{preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.05}} camera={{fov:55,near:.05,far:2000,position:[26,46,118]}}>
+    <div className="render-surface" style={{width:OUTPUT.viewportWidth,height:OUTPUT.viewportHeight}}><ExportBoundary onError={setError}><Canvas frameloop="never" dpr={OUTPUT.dpr} shadows gl={{preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.05}} camera={{fov:55,near:.05,far:2000,position:[26,46,118]}}>
       <Suspense fallback={null}><World quality="high" performanceTrial={false} exportTime={exportTime}/><FrameDriver exportTime={exportTime} onReady={onReady} onError={setError}/></Suspense>
     </Canvas></ExportBoundary></div>
     <main>
       <h1>Jardín para Valeria</h1>
-      <p>Exportación de la canción completa en Full HD {PORTRAIT?'vertical':'horizontal'} a 60 FPS, caligrafía y calidad alta original. Render interno al 175 % y maestro a 32 Mbps, sin recodificación posterior.</p>
+      <p>Exportación {WIDTH} × {HEIGHT} {PORTRAIT?'vertical':'horizontal'} a 60 FPS, caligrafía y calidad alta original. {PNG_FRAMES?'Captura de prueba en PNG sin pérdida para codificar con FFmpeg.':`Maestro a ${OUTPUT.bitrate/1_000_000} Mbps, sin recodificación posterior.`}</p>
       <div className="actions">
-        <button disabled={!ready||running||!!download} onClick={renderVideo}>{SAMPLE?'Renderizar prueba de 12 segundos':'Renderizar video completo'}</button>
+        <button disabled={!ready||running||!!download||captured} onClick={renderVideo}>{SAMPLE?'Renderizar prueba de 12 segundos':'Renderizar video completo'}</button>
         {running&&<button onClick={()=>{cancel.current=true}}>Cancelar render</button>}
         {download&&<a href={download.url} download={download.name}>Descargar secuencia renderizada</a>}
       </div>

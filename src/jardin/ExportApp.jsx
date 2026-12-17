@@ -64,11 +64,10 @@ function compose(ctx,canvas,t){
   ctx.drawImage(canvas,0,0,WIDTH,HEIGHT)
   const scale=WIDTH/OUTPUT.viewportWidth
   ctx.save();ctx.scale(scale,scale);ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=8*scale;ctx.shadowOffsetY=2*scale
-  ctx.fillStyle='#fff6e7';ctx.font='italic 500 25px "Cormorant Garamond"';ctx.fillText('Valeria',34,46)
-  ctx.font='400 12px Manrope';ctx.fillText('Para la dueña de las flores',34,66)
+  ctx.fillStyle='#fff6e7';ctx.font='italic 500 25px "Cormorant Garamond"';ctx.fillText('Felices 8 meses, Valeria',34,46,OUTPUT.viewportWidth-68)
   const alpha=Math.max(0,Math.min(1,t/.3))*Math.max(0,Math.min(1,(2.25-t)/.6))
   if(alpha>0){
-    ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.fillStyle='#ffe0a2';ctx.font='500 62px "Great Vibes"';ctx.fillText('Felices 8 meses',OUTPUT.viewportWidth/2,OUTPUT.viewportHeight*.27)
+    ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.fillStyle='#ffe0a2';ctx.font='500 62px "Great Vibes"';ctx.fillText('Felices 8 meses, Valeria',OUTPUT.viewportWidth/2,OUTPUT.viewportHeight*.27,OUTPUT.viewportWidth*.88)
   }
   ctx.restore()
 }

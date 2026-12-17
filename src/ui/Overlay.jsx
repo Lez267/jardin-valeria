@@ -136,10 +136,7 @@ export default function Overlay() {
     <div className="ui">
       <header className="bar">
         <span className="brand">
-          Valeria
-          <small>
-            Para la dueña de las flores
-          </small>
+          Felices 8 meses, Valeria
         </span>
 
         <nav ref={menuRef} className="nav-wrap">

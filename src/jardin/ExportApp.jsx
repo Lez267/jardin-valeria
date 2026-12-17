@@ -6,7 +6,10 @@ import { songLive } from './music'
 import { SONG_DUR } from './lyrics'
 import { VIDEO_FPS, VIDEO_FRAMES, videoTime, videoTimestamp } from './video-timing'
 
-const PORTRAIT=new URLSearchParams(location.search).get('format')==='vertical'
+const PARAMS=new URLSearchParams(location.search)
+const PORTRAIT=PARAMS.get('format')==='vertical'
+const SAMPLE=PARAMS.get('sample')==='1'
+const RENDER_FRAMES=SAMPLE?12*VIDEO_FPS:VIDEO_FRAMES
 const WIDTH=PORTRAIT?1080:1920, HEIGHT=PORTRAIT?1920:1080, FPS=VIDEO_FPS
 
 class ExportBoundary extends Component {
@@ -36,7 +39,7 @@ function FrameDriver({ exportTime, onReady, onError }) {
 
 async function encoderConfig(){
   for(const codec of ['avc1.64002a','avc1.42002a','vp09.00.41.08']){
-    const config={codec,width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:20000000,latencyMode:'quality',...(codec.startsWith('avc')?{avc:{format:'annexb'}}:{})}
+    const config={codec,width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:32000000,latencyMode:'quality',...(codec.startsWith('avc')?{avc:{format:'annexb'}}:{})}
     try{const result=await VideoEncoder.isConfigSupported(config);if(result.supported)return result.config}catch{}
   }
   throw new Error('Este navegador no tiene un codificador compatible con Full HD.')
@@ -51,6 +54,7 @@ function ivfHeader(frames){
 
 function compose(ctx,canvas,t){
   ctx.clearRect(0,0,WIDTH,HEIGHT)
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
   ctx.drawImage(canvas,0,0,WIDTH,HEIGHT)
   ctx.save();ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=8;ctx.shadowOffsetY=2
   ctx.fillStyle='#fff6e7';ctx.font='italic 500 34px "Cormorant Garamond"';ctx.fillText('Valeria',48,53)
@@ -82,7 +86,7 @@ export default function ExportApp(){
     const start=performance.now()
     try{
       const config=await encoderConfig(),h264=config.codec.startsWith('avc')
-      setStatus(`Renderizando ${VIDEO_FRAMES} fotogramas · ${h264?'H.264':'VP9'}`)
+      setStatus(`Renderizando ${RENDER_FRAMES} fotogramas · ${h264?'H.264':'VP9'}`)
       encoder=new VideoEncoder({
         output(chunk){
           const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data)
@@ -93,44 +97,44 @@ export default function ExportApp(){
       })
       encoder.configure(config)
       const ctx=preview.current.getContext('2d')
-      for(let frame=0;frame<VIDEO_FRAMES;frame++){
+      for(let frame=0;frame<RENDER_FRAMES;frame++){
         if(cancel.current)throw new Error('Render cancelado; el jardín interactivo sigue disponible.')
         if(failure)throw failure
         driver.current.render(frame)
         compose(ctx,driver.current.canvas,videoTime(frame))
         const image=new VideoFrame(preview.current,{timestamp:videoTimestamp(frame),duration:Math.round(1000000/FPS)})
         encoder.encode(image,{keyFrame:frame%(FPS*2)===0});image.close()
-        if(frame%8===7||frame===VIDEO_FRAMES-1){
+        if(frame%8===7||frame===RENDER_FRAMES-1){
           await encoder.flush()
-          const done=frame+1,elapsed=(performance.now()-start)/1000,rate=done/elapsed,remaining=(VIDEO_FRAMES-done)/Math.max(rate,.01)
-          setProgress(done);setStatus(`${done} / ${VIDEO_FRAMES} fotogramas · ${rate.toFixed(1)} fotogramas/s · restante aprox. ${Math.ceil(remaining/60)} min`)
+          const done=frame+1,elapsed=(performance.now()-start)/1000,rate=done/elapsed,remaining=(RENDER_FRAMES-done)/Math.max(rate,.01)
+          setProgress(done);setStatus(`${done} / ${RENDER_FRAMES} fotogramas · ${rate.toFixed(1)} fotogramas/s · restante aprox. ${Math.ceil(remaining/60)} min`)
           await new Promise(resolve=>setTimeout(resolve,0))
         }
       }
       await encoder.flush()
       if(failure)throw failure
-      if(encoded!==VIDEO_FRAMES)throw new Error(`Se codificaron ${encoded} de ${VIDEO_FRAMES} fotogramas.`)
+      if(encoded!==RENDER_FRAMES)throw new Error(`Se codificaron ${encoded} de ${RENDER_FRAMES} fotogramas.`)
       if(!h264)parts.unshift(ivfHeader(encoded))
       const url=URL.createObjectURL(new Blob(parts,{type:h264?'video/h264':'video/x-ivf'}))
-      setDownload({url,name:`jardin-valeria-${PORTRAIT?'vertical':'horizontal'}-60fps.${h264?'h264':'ivf'}`})
-      setStatus(`Render completo: ${encoded} fotogramas, ${SONG_DUR.toFixed(2)} segundos. Listo para añadir la música.`)
+      setDownload({url,name:`jardin-valeria-${PORTRAIT?'vertical':'horizontal'}-${SAMPLE?'prueba-12s':'completo'}-60fps.${h264?'h264':'ivf'}`})
+      setStatus(`Render completo: ${encoded} fotogramas, ${SAMPLE?'12.00':SONG_DUR.toFixed(2)} segundos. Listo para añadir la música.`)
     }catch(err){setError(String(err.message||err))}
     finally{if(encoder&&encoder.state!=='closed')encoder.close();setRunning(false)}
   }
 
   return <>
-    <div className="render-surface" style={{width:PORTRAIT?540:WIDTH,height:PORTRAIT?960:HEIGHT}}><ExportBoundary onError={setError}><Canvas frameloop="never" dpr={PORTRAIT?2:1} shadows gl={{preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.05}} camera={{fov:55,near:.05,far:2000,position:[26,46,118]}}>
+    <div className="render-surface" style={{width:PORTRAIT?540:WIDTH,height:PORTRAIT?960:HEIGHT}}><ExportBoundary onError={setError}><Canvas frameloop="never" dpr={PORTRAIT?3.5:1.75} shadows gl={{preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.05}} camera={{fov:55,near:.05,far:2000,position:[26,46,118]}}>
       <Suspense fallback={null}><World quality="high" performanceTrial={false} exportTime={exportTime}/><FrameDriver exportTime={exportTime} onReady={onReady} onError={setError}/></Suspense>
     </Canvas></ExportBoundary></div>
     <main>
       <h1>Jardín para Valeria</h1>
-      <p>Exportación de la canción completa en Full HD {PORTRAIT?'vertical':'horizontal'} a 60 FPS, caligrafía y calidad alta original.</p>
+      <p>Exportación de la canción completa en Full HD {PORTRAIT?'vertical':'horizontal'} a 60 FPS, caligrafía y calidad alta original. Render interno al 175 % y maestro a 32 Mbps, sin recodificación posterior.</p>
       <div className="actions">
-        <button disabled={!ready||running||!!download} onClick={renderVideo}>Renderizar video completo</button>
+        <button disabled={!ready||running||!!download} onClick={renderVideo}>{SAMPLE?'Renderizar prueba de 12 segundos':'Renderizar video completo'}</button>
         {running&&<button onClick={()=>{cancel.current=true}}>Cancelar render</button>}
         {download&&<a href={download.url} download={download.name}>Descargar secuencia renderizada</a>}
       </div>
-      <progress max={VIDEO_FRAMES} value={progress}/>
+      <progress max={RENDER_FRAMES} value={progress}/>
       <p className="status" role="status">{status}</p>
       {error&&<p role="alert" className="error">{error} <button onClick={()=>location.reload()}>Volver a cargar</button></p>}
       <canvas ref={preview} id="video-preview" width={WIDTH} height={HEIGHT}/>

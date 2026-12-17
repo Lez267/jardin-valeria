@@ -42,7 +42,9 @@ La bienvenida mantiene **Comenzar recorrido** y añade **Ver animación**. El re
 
 El video usa controles nativos y detiene la escena 3D mientras se reproduce. Se elige la versión vertical en una pantalla más alta que ancha, y la horizontal para computadora o celular girado. Al cambiar de orientación mantiene el segundo y el estado de reproducción; algunos navegadores pueden pedir pulsar reproducir de nuevo.
 
-Los archivos servidos por la web son `public/videos/jardin-valeria-horizontal.mp4` y `public/videos/jardin-valeria-vertical.mp4`. Ambos conservan 60 FPS, Full HD y el aspecto de la escena Alta/Caligrafía/Original. Las copias maestras se entregan aparte para conservar mayor tasa de bits sin sobrecargar la descarga web.
+Los archivos servidos por la web son `public/videos/jardin-valeria-horizontal.mp4` y `public/videos/jardin-valeria-vertical.mp4`. Ambos conservan 60 FPS, Full HD y el aspecto de la escena Alta/Caligrafía/Original. El reproductor usará la copia maestra directamente, sin una segunda recodificación para reducir el tamaño.
+
+Para comprobar primero el detalle, añade `&sample=1` al exportador vertical o `?sample=1` al horizontal: genera una muestra de 12 segundos. El render interno usa el 175 % de resolución y el codificador 32 Mbps; la salida sigue siendo Full HD a 60 FPS. La cámara, la iluminación y los efectos son los del perfil Alta/Original.
 
 Para volver al estado anterior a la prueba de resolución está el tag `antes-prueba-optimizacion`. La rama `prueba/rendimiento` conserva la comparación.
 

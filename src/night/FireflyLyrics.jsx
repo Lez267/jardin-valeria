@@ -8,6 +8,7 @@ import { songLive } from '../jardin/music'
 import { heartsIntensityAt } from '../jardin/choreography'
 import { useValley } from '../store'
 import { lyricScale } from '../jardin/lyric-layout'
+import { mobileVisuals } from '../jardin/mobile-visuals'
 
 const GHOSTS = 4          // light-streak trail copies per firefly while flying
 const MAX_PTS = 4400      // rich constellation of stars & fireflies per lyric line
@@ -76,6 +77,7 @@ function createLyricSlot() {
     uAccent: { value: 0 },
     uVisible: { value: 0 },
     uMode: { value: 0 }, // 0 = stars (Destellos), 1 = calligraphy (Caligrafía)
+    uGlow: { value: 1 },
   }
 
   const planeMat = new THREE.ShaderMaterial({
@@ -92,7 +94,7 @@ function createLyricSlot() {
     `,
     fragmentShader: /* glsl */ `
       uniform sampler2D uTextMap, uShadowMap, uTimingMap;
-      uniform float uT, uNight, uDusk, uTwoRow, uAccent, uVisible, uMode;
+      uniform float uT, uNight, uDusk, uTwoRow, uAccent, uVisible, uMode, uGlow;
       varying vec2 vUv;
 
       void main() {
@@ -127,6 +129,7 @@ function createLyricSlot() {
           vec3 roseInk = vec3(1.0, 0.78, 0.84);
           vec3 baseInk = mix(dayInk, mix(goldInk, roseInk, uAccent * 0.28), smoothstep(0.15, 0.85, uNight));
           float nightBoost = mix(1.05, 2.75, uNight) * (1.0 + uDusk * 0.12 + tip * 0.65);
+          nightBoost = mix(1.0, nightBoost, uGlow);
           vec3 inkCol = baseInk * nightBoost;
 
           float outA = clamp(textA + shadOp * (1.0 - textA), 0.0, 1.0) * mask;
@@ -161,6 +164,7 @@ function createLyricSlot() {
     uDusk: tod.uDusk,
     uPx: { value: Math.min(window.devicePixelRatio, 2) },
     uMode: { value: 0 }, // 0 = full star constellation, 1 = delicate fireflies painting/orbiting calligraphy
+    uLayoutScale: { value: 1 },
   }
 
   const sparkMat = new THREE.ShaderMaterial({
@@ -170,7 +174,7 @@ function createLyricSlot() {
     blending: THREE.AdditiveBlending,
     uniforms: sparkUniforms,
     vertexShader: /* glsl */ `
-      uniform float uT, uNight, uDusk, uPx, uMode;
+      uniform float uT, uNight, uDusk, uPx, uMode, uLayoutScale;
       attribute vec3 aTarget, aDepart, aTime;
       attribute vec4 aS; // xyz seeds, w = accent
       varying float vA, vAccent, vStar, vTwinkle;
@@ -233,7 +237,7 @@ function createLyricSlot() {
         vTwinkle = tw;
 
         float baseSz = k < 0.5 ? (isStar > 0.5 ? 4.4 : mix(3.0, 2.35, held)) : 1.9;
-        gl_PointSize = min(baseSz * uPx * 6.3 / max(-mv.z, 0.5) * (1.0 + 0.22 * moving), 16.0 * uPx);
+        gl_PointSize = min(baseSz * uPx * 6.3 / max(-mv.z, 0.5) * (1.0 + 0.22 * moving), 16.0 * uPx) * uLayoutScale;
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -636,7 +640,9 @@ export default function FireflyLyrics() {
     const t = songLive.t
     const st = state.current
     const modeVal = useValley.getState().lyricStyle === 'calligraphy' ? 1 : 0
-    lettersRef.current?.scale.setScalar(lyricScale(size.width, size.height, camera.fov))
+    const layoutScale = lyricScale(size.width, size.height, camera.fov)
+    const phone = mobileVisuals(size.width, size.height)
+    lettersRef.current?.scale.setScalar(layoutScale)
 
     camera.getWorldDirection(tmp.fwd)
     tmp.camUp.set(0, 1, 0).applyQuaternion(camera.quaternion)
@@ -664,8 +670,10 @@ export default function FireflyLyrics() {
     for (const s of slots) {
       s.planeUniforms.uT.value = t
       s.planeUniforms.uMode.value = modeVal
+      s.planeUniforms.uGlow.value = phone.lyricGlow
       s.sparkUniforms.uT.value = t
       s.sparkUniforms.uMode.value = modeVal
+      s.sparkUniforms.uLayoutScale.value = layoutScale
     }
     hearts.uniforms.uT.value = t
     hearts.uniforms.uIntensity.value = heartsIntensityAt(t)

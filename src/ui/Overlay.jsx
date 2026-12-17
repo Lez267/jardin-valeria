@@ -129,10 +129,6 @@ export default function Overlay() {
   return (
     <div className="ui">
       <header className="bar">
-        <span className="brand">
-          Felices 8 meses, Valeria
-        </span>
-
         <nav ref={menuRef} className="nav-wrap">
           <button
             className={`pill ${showOpts ? 'active' : ''}`}
@@ -232,9 +228,8 @@ export default function Overlay() {
       {!started && (
         <div className="welcome">
           <div className="welcome-card">
-            <p className="welcome-for">Para</p>
-            <h1>Valeria</h1>
             <p className="welcome-anniversary">Felices 8 meses</p>
+            <h1>Valeria</h1>
             <p className="welcome-quote">“Para la dueña de las flores, de parte del dueño del jardín”</p>
             <div className="welcome-actions">
               <button className="pill primary" onClick={playSong} disabled={!ready || starting} aria-busy={!ready || starting}>

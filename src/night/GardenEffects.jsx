@@ -2,10 +2,14 @@ import { useEffect, useMemo, useRef } from 'react'
 import { EffectComposer, Bloom, Vignette, DepthOfField } from '@react-three/postprocessing'
 import { NightGrade } from './NightGrade'
 import { REEL } from './tod'
+import { useThree } from '@react-three/fiber'
+import { mobileVisuals } from '../jardin/mobile-visuals'
 
 /** Keep one composer while comparing profiles; its setter releases old MSAA buffers. */
 export default function GardenEffects({ dof, multisampling }) {
   const composer = useRef()
+  const { size } = useThree()
+  const { mobile, bloomIntensity, bloomRadius } = mobileVisuals(size.width, size.height)
   useEffect(() => {
     if (composer.current) composer.current.multisampling = multisampling
   }, [multisampling])
@@ -18,9 +22,9 @@ export default function GardenEffects({ dof, multisampling }) {
       bokehScale={REEL ? 2.2 : 1.3}
     />}
     <NightGrade />
-    <Bloom mipmapBlur luminanceThreshold={0.82} luminanceSmoothing={0.25} intensity={REEL ? 0.45 : 0.36} radius={REEL ? 0.65 : 0.55} />
+    <Bloom mipmapBlur luminanceThreshold={0.82} luminanceSmoothing={0.25} intensity={REEL ? 0.45 : bloomIntensity} radius={REEL ? 0.65 : bloomRadius} />
     <Vignette eskil={false} offset={0.35} darkness={0.42} />
-  </>, [dof])
+  </>, [dof, mobile, bloomIntensity, bloomRadius])
 
   return <EffectComposer ref={composer} multisampling={4}>{effects}</EffectComposer>
 }

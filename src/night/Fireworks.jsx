@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { rng } from '../world/terrain'
 import { tod } from './tod'
 import { songLive } from '../jardin/music'
+import { mobileVisuals } from '../jardin/mobile-visuals'
 
 const TRAIL = 18         // dense continuous glowing comet streak behind every firework ray!
 const ROCKET_STEPS = 22  // bright continuous rising rocket comet from horizon to apex
@@ -54,7 +55,7 @@ const RAYS_BY_Q = { low: 54, medium: 76, high: 96 }
  * or a shimmering heart right in the starry sky framing the lyrics.
  */
 export default function Fireworks({ quality = 'high' }) {
-  const { camera } = useThree()
+  const { camera, size } = useThree()
   const groupRef = useRef()
   const raysPerShell = RAYS_BY_Q[quality] || RAYS_BY_Q.high
 
@@ -165,6 +166,7 @@ export default function Fireworks({ quality = 'high' }) {
       uT: { value: 0 },
       uNight: tod.uNight,
       uPx: { value: Math.min(window.devicePixelRatio, 2) },
+      uLayoutScale: { value: 1 },
     }
 
     const mat = new THREE.ShaderMaterial({
@@ -174,7 +176,7 @@ export default function Fireworks({ quality = 'high' }) {
       blending: THREE.AdditiveBlending,
       uniforms: sharedUniforms,
       vertexShader: /* glsl */ `
-        uniform float uT, uNight, uPx;
+        uniform float uT, uNight, uPx, uLayoutScale;
         attribute vec3 aVel, aCol;
         attribute vec4 aTiming, aSeed;
         varying vec3 vCol;
@@ -234,7 +236,7 @@ export default function Fireworks({ quality = 'high' }) {
 
           vec4 mv = modelViewMatrix * vec4(pos, 1.0);
           vA = alpha * smoothstep(0.15, 0.65, uNight) * smoothstep(2.0, 6.0, -mv.z);
-          gl_PointSize = min(sz * uPx * 22.0 / max(-mv.z, 1.0), 22.0 * uPx);
+          gl_PointSize = min(sz * uPx * 22.0 / max(-mv.z, 1.0), 22.0 * uPx) * uLayoutScale;
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -278,7 +280,7 @@ export default function Fireworks({ quality = 'high' }) {
       blending: THREE.AdditiveBlending,
       uniforms: sharedUniforms,
       vertexShader: /* glsl */ `
-        uniform float uT, uNight, uPx;
+        uniform float uT, uNight, uPx, uLayoutScale;
         attribute vec3 aCol;
         attribute vec2 aMeta;
         varying vec3 vCol;
@@ -289,7 +291,7 @@ export default function Fireworks({ quality = 'high' }) {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           vCol = mix(vec3(1.0, 0.96, 0.85), aCol, 0.45);
           vA = flash * smoothstep(0.15, 0.65, uNight);
-          gl_PointSize = min(aMeta.y * 26.0 * uPx * 22.0 / max(-mv.z, 1.0), 260.0 * uPx);
+          gl_PointSize = min(aMeta.y * 26.0 * uPx * 22.0 / max(-mv.z, 1.0), 260.0 * uPx) * uLayoutScale;
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -326,6 +328,8 @@ export default function Fireworks({ quality = 'high' }) {
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05)
     uniforms.uT.value = songLive.t
+    const { fireworkScale, fireworkLift } = mobileVisuals(size.width, size.height)
+    uniforms.uLayoutScale.value = fireworkScale
 
     // Track camera horizontal heading directly from quaternion (never stale matrixWorld)
     tmp.fwd.set(0, 0, -1).applyQuaternion(camera.quaternion)
@@ -345,7 +349,9 @@ export default function Fireworks({ quality = 'high' }) {
     }
 
     if (groupRef.current) {
+      groupRef.current.scale.set(fireworkScale, fireworkScale, 1)
       groupRef.current.position.copy(tmp.pos)
+      groupRef.current.position.y += fireworkLift
       groupRef.current.rotation.set(0, tmp.yaw, 0)
     }
   })

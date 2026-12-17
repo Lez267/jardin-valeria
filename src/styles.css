@@ -17,7 +17,7 @@ canvas { display: block; touch-action: none; }
 
 .ui { position: fixed; inset: 0; pointer-events: none; text-shadow: var(--shadow); z-index: 5; }
 .ui::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 120px; background: linear-gradient(rgba(12, 18, 28, 0.26), transparent); }
-.bar { position: absolute; top: 0; left: 0; right: 0; z-index: 15; display: flex; justify-content: space-between; align-items: center; padding: clamp(14px, 2.2vw, 26px) clamp(16px, 3vw, 34px); }
+.bar { position: absolute; top: 0; left: 0; right: 0; z-index: 15; display: flex; justify-content: flex-end; align-items: center; padding: clamp(14px, 2.2vw, 26px) clamp(16px, 3vw, 34px); }
 .brand { display: flex; flex-direction: column; gap: 3px; font: 500 italic 25px/1 var(--serif); letter-spacing: 0.01em; }
 .brand small { font: 400 12px/1.3 var(--sans); font-style: normal; color: var(--soft); letter-spacing: 0.03em; }
 .bar nav { display: flex; gap: 8px; }
@@ -76,7 +76,7 @@ canvas { display: block; touch-action: none; }
 }
 .welcome-for { margin: 0 0 6px; font: 600 13px/1 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); }
 .welcome-card h1 { margin: 0; font: 500 italic clamp(52px, 8vw, 76px)/1 var(--serif); letter-spacing: 0.01em; color: #fff; }
-.welcome-anniversary { margin: 10px 0 0; font: 500 italic 24px/1.2 var(--serif); color: var(--gold); }
+.welcome-anniversary { margin: 0 0 8px; font: 500 italic clamp(24px, 4.5vw, 30px)/1.15 var(--serif); color: var(--gold); letter-spacing: 0.02em; }
 .welcome-quote { margin: 16px 0 28px; font: 500 italic 21px/1.4 var(--serif); color: rgba(255, 240, 210, 0.95); }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .welcome-actions .pill { min-height: 44px; padding: 0 20px; font-size: 14px; }
@@ -177,7 +177,7 @@ canvas { display: block; touch-action: none; }
   .welcome { padding: 65px 16px 12px; }
   .welcome-card { max-width: 480px; padding: 14px 24px; border-radius: 22px; }
   .welcome-card h1 { font-size: 44px; }
-  .welcome-anniversary { margin-top: 5px; font-size: 19px; }
+  .welcome-anniversary { margin: 0 0 4px; font-size: 20px; }
   .welcome-for { font-size: 10px; margin-bottom: 3px; }
   .welcome-quote { font-size: 17px; margin: 8px 0 12px; }
   .welcome-hint { margin-top: 9px; font-size: 11px; }

@@ -8,22 +8,23 @@ function initialQuality() {
   try {
     const qUrl = new URLSearchParams(window.location.search).get('q')
     if (VALID_Q.includes(qUrl)) return qUrl
-    const saved = localStorage.getItem('jardin_quality')
+    const saved = localStorage.getItem('jardin_quality_v2')
     if (VALID_Q.includes(saved)) return saved
   } catch {}
-  return 'high'
+  return 'low'
 }
 
 function initialLyricStyle() {
   try {
-    const saved = localStorage.getItem('jardin_lyric_style')
+    const saved = localStorage.getItem('jardin_lyric_style_v2')
     if (VALID_STYLE.includes(saved)) return saved
   } catch {}
-  return 'stars'
+  return 'calligraphy'
 }
 
 // tiny shared state for UI <-> 3D. Per-frame values live in refs/uniforms, never here.
 export const useValley = create((set) => ({
+  viewMode: 'garden',
   started: false,                  // experience has started (welcome veil dismissed)
   sceneReady: false,
   fontsReady: false,
@@ -48,12 +49,12 @@ export const useValley = create((set) => ({
   set: (p) => set(p),
   setLyricStyle: (lyricStyle) => {
     if (!VALID_STYLE.includes(lyricStyle)) return
-    try { localStorage.setItem('jardin_lyric_style', lyricStyle) } catch {}
+    try { localStorage.setItem('jardin_lyric_style_v2', lyricStyle) } catch {}
     set({ lyricStyle })
   },
   setQuality: (quality) => {
     if (!VALID_Q.includes(quality)) return
-    try { localStorage.setItem('jardin_quality', quality) } catch {}
+    try { localStorage.setItem('jardin_quality_v2', quality) } catch {}
     set({ quality })
   },
 }))

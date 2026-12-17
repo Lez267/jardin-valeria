@@ -35,3 +35,19 @@ La aplicación compilada está en `dist/`. Se debe servir desde la raíz del dom
 Proyecto independiente extraído de **Her Garden**, creado por [@arpita_techai](https://instagram.com/arpita_techai), del repositorio [creative-code-reels](https://github.com/Argupta99/creative-code-reels). Se conserva la autoría y el historial de los archivos del jardín; el repositorio local no tiene configurado el remoto original.
 
 El respaldo previo a los ajustes móviles es `cb6674a` en el clon original y `ce009cd` en este historial separado (cambian los hashes al extraer la subcarpeta). Los recursos visuales de la base original permanecen atribuidos a su creadora. La música es de Jorge Cuéllar.
+
+## Recorrido y animación en video
+
+La bienvenida mantiene **Comenzar recorrido** y añade **Ver animación**. El recorrido inicia en **Baja**, **Caligrafía** y **Original**; Alta, Media, Destellos y el resto de opciones siguen disponibles. Las elecciones nuevas de calidad y letras se recuerdan en ese navegador. La prueba de fluidez es reversible y no se guarda.
+
+El video usa controles nativos y detiene la escena 3D mientras se reproduce. Se elige la versión vertical en una pantalla más alta que ancha, y la horizontal para computadora o celular girado. Al cambiar de orientación mantiene el segundo y el estado de reproducción; algunos navegadores pueden pedir pulsar reproducir de nuevo.
+
+Los archivos servidos por la web son `public/videos/jardin-valeria-horizontal.mp4` y `public/videos/jardin-valeria-vertical.mp4`. Ambos conservan 60 FPS, Full HD y el aspecto de la escena Alta/Caligrafía/Original. Las copias maestras se entregan aparte para conservar mayor tasa de bits sin sobrecargar la descarga web.
+
+Para volver al estado anterior a la prueba de resolución está el tag `antes-prueba-optimizacion`. La rama `prueba/rendimiento` conserva la comparación.
+
+## Regenerar los videos
+
+`/export.html` permite renderizar la canción completa en horizontal a 1920×1080 y 60 FPS. Usa `/export.html?format=vertical` para 1080×1920. Espera todos los recursos antes de empezar. El render avanza exactamente 1/60 s por fotograma, independientemente de la velocidad de la computadora. La secuencia descargada necesita unir la música con FFmpeg. No basta grabar la pantalla: una grabación en tiempo real puede perder cuadros cuando la escena va lenta.
+
+El remoto propio es `git@github.com:Lez267/jardin-valeria.git`.

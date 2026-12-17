@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import World from './World'
 import Overlay from './ui/Overlay'
+import VideoView from './ui/VideoView'
 import { REEL, CODE, SCENE_H } from './night/tod'
 import { CodeEditor } from './night/CodeEditor'
 import { ReelOverlay } from './night/Reel'
@@ -31,6 +32,9 @@ export default function App() {
   const quality = useValley((s) => s.quality)
   const performanceTrial = useValley((s) => s.performanceTrial)
   const profile = renderProfile(quality, window.devicePixelRatio, performanceTrial && !REEL)
+
+  const viewMode = useValley((s) => s.viewMode)
+  if (viewMode === 'video') return <VideoView />
 
   return (
     <>

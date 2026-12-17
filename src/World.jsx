@@ -32,13 +32,13 @@ const QUALITY = {
   high: { flowers: 1, grass: 140000, sprites: 380000, leaves: 240000, butterflies: 24, shadows: 2048, dof: true, dayNight: 1600, nightF: 920, fireflies: 2200 },
 }
 
-function Clock() {
+function Clock({ exportTime }) {
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05)
-    live.time = REEL ? 40 + reel.t : live.time + dt   // reel mode: time comes from the frame number
+    live.time = exportTime ? 40 + exportTime.current : REEL ? 40 + reel.t : live.time + dt
     windUniforms.uTime.value = live.time
     if (REEL) updateOverlay(reel.t)
-    else tickSong(dt)
+    else if (!exportTime) tickSong(dt)
   }, -10)
   return null
 }
@@ -68,12 +68,12 @@ function Sun({ mapSize }) {
 
 const FX = new URLSearchParams(window.location.search).get('fx') !== '0' // ?fx=0 turns off post effects (debugging)
 
-export default function World({ quality = 'high', performanceTrial = false }) {
+export default function World({ quality = 'high', performanceTrial = false, exportTime = null }) {
   const q = QUALITY[quality] || QUALITY.high
   const profile = renderProfile(quality, window.devicePixelRatio, performanceTrial)
   return (
     <>
-      <Clock />
+      <Clock exportTime={exportTime} />
       {!REEL && <RenderTuning quality={quality} optimized={performanceTrial} />}
       <SpriteScale />
       <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />

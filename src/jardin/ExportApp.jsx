@@ -1,0 +1,140 @@
+import { Component, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import World from '../World'
+import { songLive } from './music'
+import { SONG_DUR } from './lyrics'
+import { VIDEO_FPS, VIDEO_FRAMES, videoTime, videoTimestamp } from './video-timing'
+
+const PORTRAIT=new URLSearchParams(location.search).get('format')==='vertical'
+const WIDTH=PORTRAIT?1080:1920, HEIGHT=PORTRAIT?1920:1080, FPS=VIDEO_FPS
+
+class ExportBoundary extends Component {
+  state={error:''}
+  static getDerivedStateFromError(error){return {error:String(error.message || error)}}
+  componentDidCatch(error){this.props.onError(String(error.message||error))}
+  render(){return this.state.error?<p role="alert" className="error">{this.state.error}</p>:this.props.children}
+}
+
+function FrameDriver({ exportTime, onReady, onError }) {
+  const {advance,gl}=useThree()
+  useEffect(()=>{
+    let cancelled=false
+    Promise.all([document.fonts.load('100px "Great Vibes"'),document.fonts.load('italic 500 80px "Cormorant Garamond"'),document.fonts.load('600 24px Manrope'),document.fonts.ready]).then(()=>{
+      if(cancelled)return
+      const driver={
+        canvas:gl.domElement,
+        warmup(){for(let i=0;i<3;i++){exportTime.current=0;songLive.t=0;advance(i/FPS)}gl.getContext().finish()},
+        render(frame){exportTime.current=videoTime(frame);songLive.t=exportTime.current;advance((frame+3)/FPS);gl.getContext().finish()},
+      }
+      onReady(driver)
+    }).catch(()=>{if(!cancelled)onError('No pudimos preparar las fuentes. Vuelve a cargar el renderizador.')})
+    return()=>{cancelled=true}
+  },[advance,gl,onReady,onError,exportTime])
+  return null
+}
+
+async function encoderConfig(){
+  for(const codec of ['avc1.64002a','avc1.42002a','vp09.00.41.08']){
+    const config={codec,width:WIDTH,height:HEIGHT,framerate:FPS,bitrate:20000000,latencyMode:'quality',...(codec.startsWith('avc')?{avc:{format:'annexb'}}:{})}
+    try{const result=await VideoEncoder.isConfigSupported(config);if(result.supported)return result.config}catch{}
+  }
+  throw new Error('Este navegador no tiene un codificador compatible con Full HD.')
+}
+
+function ivfHeader(frames){
+  const bytes=new Uint8Array(32),v=new DataView(bytes.buffer)
+  bytes.set([68,75,73,70],0);v.setUint16(6,32,true);bytes.set([86,80,57,48],8)
+  v.setUint16(12,WIDTH,true);v.setUint16(14,HEIGHT,true);v.setUint32(16,FPS,true);v.setUint32(20,1,true);v.setUint32(24,frames,true)
+  return bytes
+}
+
+function compose(ctx,canvas,t){
+  ctx.clearRect(0,0,WIDTH,HEIGHT)
+  ctx.drawImage(canvas,0,0,WIDTH,HEIGHT)
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=8;ctx.shadowOffsetY=2
+  ctx.fillStyle='#fff6e7';ctx.font='italic 500 34px "Cormorant Garamond"';ctx.fillText('Valeria',48,53)
+  ctx.font='400 16px Manrope';ctx.fillText('Para la dueña de las flores',48,81)
+  const alpha=Math.max(0,Math.min(1,t/.3))*Math.max(0,Math.min(1,(2.25-t)/.6))
+  if(alpha>0){
+    ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.fillStyle='#ffe0a2';ctx.font='500 62px "Great Vibes"';ctx.fillText('Felices 8 meses',WIDTH/2,HEIGHT*.27)
+  }
+  ctx.restore()
+}
+
+export default function ExportApp(){
+  const exportTime=useRef(0),driver=useRef(null),preview=useRef(null),cancel=useRef(false)
+  const [ready,setReady]=useState(false),[running,setRunning]=useState(false),[progress,setProgress]=useState(0),[status,setStatus]=useState('Preparando flores, luces y letras…'),[download,setDownload]=useState(null),[error,setError]=useState('')
+  const onReady=useCallback((value)=>{
+    driver.current=value
+    value.warmup()
+    const ctx=preview.current.getContext('2d')
+    compose(ctx,value.canvas,0)
+    setReady(true);setStatus(`Listo: ${WIDTH} × ${HEIGHT} · 60 FPS · calidad alta · caligrafía`)
+  },[])
+
+  async function renderVideo(){
+    if(!driver.current||running)return
+    if(!('VideoEncoder' in window)){setError('Este navegador no admite exportación con WebCodecs.');return}
+    setRunning(true);setError('');setProgress(0);cancel.current=false
+    const parts=[]
+    let encoder,failure=null,encoded=0
+    const start=performance.now()
+    try{
+      const config=await encoderConfig(),h264=config.codec.startsWith('avc')
+      setStatus(`Renderizando ${VIDEO_FRAMES} fotogramas · ${h264?'H.264':'VP9'}`)
+      encoder=new VideoEncoder({
+        output(chunk){
+          const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data)
+          if(!h264){const header=new Uint8Array(12),v=new DataView(header.buffer);v.setUint32(0,data.length,true);v.setBigUint64(4,BigInt(Math.round(chunk.timestamp*FPS/1000000)),true);parts.push(header)}
+          parts.push(data);encoded++
+        },
+        error(err){failure=err},
+      })
+      encoder.configure(config)
+      const ctx=preview.current.getContext('2d')
+      for(let frame=0;frame<VIDEO_FRAMES;frame++){
+        if(cancel.current)throw new Error('Render cancelado; el jardín interactivo sigue disponible.')
+        if(failure)throw failure
+        driver.current.render(frame)
+        compose(ctx,driver.current.canvas,videoTime(frame))
+        const image=new VideoFrame(preview.current,{timestamp:videoTimestamp(frame),duration:Math.round(1000000/FPS)})
+        encoder.encode(image,{keyFrame:frame%(FPS*2)===0});image.close()
+        if(frame%8===7||frame===VIDEO_FRAMES-1){
+          await encoder.flush()
+          const done=frame+1,elapsed=(performance.now()-start)/1000,rate=done/elapsed,remaining=(VIDEO_FRAMES-done)/Math.max(rate,.01)
+          setProgress(done);setStatus(`${done} / ${VIDEO_FRAMES} fotogramas · ${rate.toFixed(1)} fotogramas/s · restante aprox. ${Math.ceil(remaining/60)} min`)
+          await new Promise(resolve=>setTimeout(resolve,0))
+        }
+      }
+      await encoder.flush()
+      if(failure)throw failure
+      if(encoded!==VIDEO_FRAMES)throw new Error(`Se codificaron ${encoded} de ${VIDEO_FRAMES} fotogramas.`)
+      if(!h264)parts.unshift(ivfHeader(encoded))
+      const url=URL.createObjectURL(new Blob(parts,{type:h264?'video/h264':'video/x-ivf'}))
+      setDownload({url,name:`jardin-valeria-${PORTRAIT?'vertical':'horizontal'}-60fps.${h264?'h264':'ivf'}`})
+      setStatus(`Render completo: ${encoded} fotogramas, ${SONG_DUR.toFixed(2)} segundos. Listo para añadir la música.`)
+    }catch(err){setError(String(err.message||err))}
+    finally{if(encoder&&encoder.state!=='closed')encoder.close();setRunning(false)}
+  }
+
+  return <>
+    <div className="render-surface" style={{width:PORTRAIT?540:WIDTH,height:PORTRAIT?960:HEIGHT}}><ExportBoundary onError={setError}><Canvas frameloop="never" dpr={PORTRAIT?2:1} shadows gl={{preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.05}} camera={{fov:55,near:.05,far:2000,position:[26,46,118]}}>
+      <Suspense fallback={null}><World quality="high" performanceTrial={false} exportTime={exportTime}/><FrameDriver exportTime={exportTime} onReady={onReady} onError={setError}/></Suspense>
+    </Canvas></ExportBoundary></div>
+    <main>
+      <h1>Jardín para Valeria</h1>
+      <p>Exportación de la canción completa en Full HD {PORTRAIT?'vertical':'horizontal'} a 60 FPS, caligrafía y calidad alta original.</p>
+      <div className="actions">
+        <button disabled={!ready||running||!!download} onClick={renderVideo}>Renderizar video completo</button>
+        {running&&<button onClick={()=>{cancel.current=true}}>Cancelar render</button>}
+        {download&&<a href={download.url} download={download.name}>Descargar secuencia renderizada</a>}
+      </div>
+      <progress max={VIDEO_FRAMES} value={progress}/>
+      <p className="status" role="status">{status}</p>
+      {error&&<p role="alert" className="error">{error} <button onClick={()=>location.reload()}>Volver a cargar</button></p>}
+      <canvas ref={preview} id="video-preview" width={WIDTH} height={HEIGHT}/>
+      <p><small>La vista previa pertenece al video. El menú y estos controles no se incluyen. La música se añadirá al archivo final.</small></p>
+    </main>
+  </>
+}

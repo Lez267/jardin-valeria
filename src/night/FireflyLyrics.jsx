@@ -83,7 +83,10 @@ function createLyricSlot() {
   const planeMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: true,
-    depthTest: false,
+    // Always draw the lyrics in front, while writing their focal depth.
+    // Disabling depthTest also disables depth writes in WebGL.
+    depthTest: true,
+    depthFunc: THREE.AlwaysDepth,
     uniforms: planeUniforms,
     vertexShader: /* glsl */ `
       varying vec2 vUv;

@@ -1,7 +1,7 @@
 /** Quiet nebulae and two layers of stars, kept behind the sung words. */
 export const universeSkyFragment = /* glsl */ `
   varying vec2 vUv;
-  uniform float uOpacity, uTime, uAspect, uNight, uReturn, uTilt;
+  uniform float uOpacity, uTime, uAspect, uNight, uReturn, uTilt, uMobile;
   uniform vec3 uTint;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
@@ -19,6 +19,12 @@ export const universeSkyFragment = /* glsl */ `
     vec2 offset=vec2(hash(cell+3.1),hash(cell+19.7))*.7+.15;
     vec2 d=fract(grid)-offset;
     float core=exp(-dot(d,d)*750.);
+    if(uMobile>.5){
+      // Integrate a tiny star over the pixel footprint instead of undersampling
+      // a subpixel point. Preserve its energy as resolution/aspect changes.
+      vec2 variance=vec2(1./1500.)+pow(fwidth(grid),vec2(2.))/12.;
+      core=exp(-.5*dot(d*d,1./variance))*(1./1500.)/sqrt(variance.x*variance.y);
+    }
     float halo=exp(-dot(d,d)*50.)*.06;
     float rays=exp(-abs(d.x)*220.)*exp(-abs(d.y)*24.)
               +exp(-abs(d.y)*220.)*exp(-abs(d.x)*24.);
@@ -33,7 +39,8 @@ export const universeSkyFragment = /* glsl */ `
     vec2 q=p+drift;
     float cloudTexture=cloud(q*5.1);
     // An oblique mist ribbon with a dark centre for the calligraphy.
-    float ribbon=exp(-pow(q.y+.20+sin(q.x*1.8)*.14,2.)*22.);
+    float ribbonDistance=q.y+.20+sin(q.x*1.8)*.14;
+    float ribbon=exp(-ribbonDistance*ribbonDistance*22.);
     float wisps=smoothstep(.24,.82,cloudTexture)*ribbon;
     float dust=smoothstep(.43,.66,cloud(q*9.3+4.))*ribbon;
     float blue=exp(-dot(q-vec2(.24,-.26),q-vec2(.24,-.26))*3.8);
@@ -43,6 +50,12 @@ export const universeSkyFragment = /* glsl */ `
     c+=vec3(.038,.009,.045)*rose*wisps;
     c+=vec3(.010,.018,.023)*dust*.36;
     c+=stars(skyUv,88.,.979)+stars(skyUv+vec2(.17,.23),31.,.989);
+    if(uMobile>.5){
+      // Stable screen-space dither breaks visible bands in the near-black sky.
+      // It stays below one display step; it does not animate when paused.
+      float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+      c=max(vec3(0.),c+grain/2048.);
+    }
     // Preserve the garden's existing night grade rather than adding HDR bloom.
     float horizon=mix(-.15,1.15,uReturn);
     float skyMask=smoothstep(horizon-.12,horizon+.12,vUv.y);

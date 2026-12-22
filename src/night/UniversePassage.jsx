@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { isPhoneViewport } from '../jardin/lyric-layout'
 import { songLive } from '../jardin/music'
 import { universeAt, universeLayout, universeView } from '../jardin/universe'
 import { NIGHT_TINT, tod } from './tod'
@@ -30,7 +31,7 @@ const glassFragment=`
  uniform float uOpacity;
  void main(){
   vec3 n=normalize(vNormal),v=normalize(vView);
-  float rim=pow(1.-abs(dot(n,v)),4.);
+  float rim=pow(1.-clamp(abs(dot(n,v)),0.,1.),4.);
   float reflection=pow(max(dot(reflect(-normalize(vec3(-.5,.8,1.)),n),v),0.),42.);
   float alpha=(.007+rim*.15+reflection*.10)*uOpacity;
   gl_FragColor=vec4(vec3(.42,.58,.72),alpha);
@@ -68,7 +69,7 @@ export default function UniversePassage(){
   const plane=new THREE.PlaneGeometry(1,1),sphere=new THREE.SphereGeometry(1,48,32)
   const ringFront=new THREE.RingGeometry(1.12,1.55,96,1,0,Math.PI)
   const ringBack=new THREE.RingGeometry(1.12,1.55,96,1,Math.PI,Math.PI)
-  const background=mesh(plane,material(universeSkyFragment,{uTime:{value:0},uAspect:{value:1},uReturn:{value:0},uTilt:{value:0}}),4)
+  const background=mesh(plane,material(universeSkyFragment,{uMobile:{value:0},uTime:{value:0},uAspect:{value:1},uReturn:{value:0},uTilt:{value:0}}),4)
   group.add(background,objects)
   const starsGeometry=new THREE.BufferGeometry(),starPositions=new Float32Array(240*3)
   for(let i=0;i<240;i++){
@@ -183,6 +184,7 @@ export default function UniversePassage(){
   resources.background.material.uniforms.uTilt.value=state.departure
   resources.background.material.uniforms.uTime.value=t
   resources.background.material.uniforms.uAspect.value=aspect
+  resources.background.material.uniforms.uMobile.value=isPhoneViewport(size.width,size.height)?1:0
   resources.objects.visible=alpha>.0001
   if(alpha<=.0001)return
   const view=universeView(t,size.width,size.height,camera.fov)

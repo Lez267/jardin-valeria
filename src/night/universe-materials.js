@@ -71,7 +71,7 @@ export const planetFragment = /* glsl */ `
       vec3 halfVector = normalize(light + view);
       float reflection = pow(max(dot(n, halfVector), 0.0), 64.0);
       lit += vec3(.048,.053,.060) * reflection * water * day;
-      float rim = pow(1.0 - max(dot(n, view), 0.0), 4.5);
+      float rim = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.5);
       lit += vec3(.003,.010,.021) * rim * max(ndl, 0.0);
     }
     gl_FragColor = vec4(spaceColor(lit), uOpacity);
@@ -84,7 +84,7 @@ export const atmosphereFragment = /* glsl */ `
   ${colorSpace}
   void main() {
     vec3 n = normalize(vNormal);
-    float facing = max(dot(n, normalize(vView)), 0.0);
+    float facing = clamp(dot(n, normalize(vView)), 0.0, 1.0);
     float rim = pow(1.0 - facing, 4.5);
     float sun = smoothstep(-.10, .75, dot(n, normalize(vec3(-.75,.48,.55))));
     float a = rim * (.012 + .12 * sun) * uOpacity;
@@ -128,7 +128,7 @@ export const flowerFragment = /* glsl */ `
     vec3 c = mix(uColor, uSecond, smoothstep(.1, .95, vUv.y));
     c *= shade * (1.0 - vein);
     c += uSecond * pow(max(-ndl, 0.0), 2.0) * .13;
-    c += vec3(.024,.014,.020) * pow(1.0 - max(dot(n, normalize(vView)), 0.0), 3.0);
+    c += vec3(.024,.014,.020) * pow(1.0 - clamp(dot(n, normalize(vView)), 0.0, 1.0), 3.0);
     gl_FragColor = vec4(spaceColor(c), uOpacity);
   }
 `

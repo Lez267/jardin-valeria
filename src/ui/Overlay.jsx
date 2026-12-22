@@ -132,6 +132,9 @@ export default function Overlay() {
     <div className="ui">
       <header className="bar">
         <nav ref={menuRef} className="nav-wrap">
+          <button className="pill icon" onClick={toggleFull} aria-label="Pantalla completa" title="Pantalla completa">
+            {Icon.full}
+          </button>
           <button
             className={`pill ${showOpts ? 'active' : ''}`}
             onClick={() => setShowOpts((v) => !v)}
@@ -140,9 +143,6 @@ export default function Overlay() {
           >
             {Icon.sliders}
             <span>Opciones</span>
-          </button>
-          <button className="pill icon" onClick={toggleFull} aria-label="Pantalla completa" title="Pantalla completa">
-            {Icon.full}
           </button>
 
           {showOpts && (

@@ -23,7 +23,8 @@ const starFragment=`
   float rayX=exp(-abs(p.y)*48.0)*pow(max(0.0,1.0-abs(p.x)),2.5);
   float rayY=exp(-abs(p.x)*48.0)*pow(max(0.0,1.0-abs(p.y)),2.5);
   float halo=exp(-d*d*9.0);
-  float ring=exp(-pow(d-(.18+uWave*.58),2.0)*1600.0)*sin(uWave*3.141593)*.16;
+  float ringDistance=d-(.18+uWave*.58);
+  float ring=exp(-ringDistance*ringDistance*1600.0)*sin(uWave*3.141593)*.16;
   float alpha=clamp(core+(rayX+rayY)*.26+halo*.065+ring,0.0,1.0)*uOpacity;
   if(alpha<.003)discard;
   vec3 color=mix(uColor,vec3(1.0),core*.5);

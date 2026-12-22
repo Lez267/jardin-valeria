@@ -4,15 +4,26 @@ import { SONG_DUR } from './jardin/lyrics'
 const VALID_Q = ['high', 'medium', 'low']
 const VALID_STYLE = ['stars', 'calligraphy']
 const VALID_PARTICLES = ['clean', 'classic']
+const QUALITY_STORAGE = 'jardin_quality_v3'
+
+function deviceQuality() {
+  if (typeof window === 'undefined') return 'low'
+  const nav = window.navigator
+  const phone = nav?.userAgentData?.mobile || /Mobi|Android|iPhone|iPod/i.test(nav?.userAgent || '') || (
+    nav?.maxTouchPoints > 0 && window.matchMedia?.('(pointer: coarse)')?.matches &&
+    Math.min(window.screen?.width || Infinity, window.screen?.height || Infinity) <= 640
+  )
+  return phone ? 'high' : 'low'
+}
 
 function initialQuality() {
   try {
     const qUrl = new URLSearchParams(window.location.search).get('q')
     if (VALID_Q.includes(qUrl)) return qUrl
-    const saved = localStorage.getItem('jardin_quality_v2')
+    const saved = localStorage.getItem(QUALITY_STORAGE)
     if (VALID_Q.includes(saved)) return saved
   } catch {}
-  return 'low'
+  return deviceQuality()
 }
 
 function initialLyricStyle() {
@@ -69,7 +80,7 @@ export const useValley = create((set) => ({
   },
   setQuality: (quality) => {
     if (!VALID_Q.includes(quality)) return
-    try { localStorage.setItem('jardin_quality_v2', quality) } catch {}
+    try { localStorage.setItem(QUALITY_STORAGE, quality) } catch {}
     set({ quality })
   },
 }))

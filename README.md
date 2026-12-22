@@ -40,7 +40,7 @@ El respaldo previo a los ajustes móviles es `cb6674a` en el clon original y `ce
 
 Importa `Lez267/jardin-valeria` desde GitHub y elige la rama `main`. Vercel reconoce Vite; `vercel.json` configura la compilación y la carpeta de salida. No hacen falta variables de entorno para el recorrido.
 
-Esta versión ofrece **Comenzar recorrido**, sin botones ni enlaces a videos. Inicia en **Baja**, **Caligrafía** y **Original**; Alta, Media, Destellos y las demás opciones siguen disponibles. Las elecciones de calidad y letras se recuerdan en ese navegador. La prueba de fluidez es reversible y no se guarda.
+Esta versión ofrece **Comenzar recorrido**, sin botones ni enlaces a videos. Inicia en **Alta en celular** y **Baja en computadora**, con **Caligrafía** y **Original**; Alta, Media, Baja, Destellos y las demás opciones siguen disponibles. Se detecta el dispositivo, por lo que girar el celular no cambia su calidad y reducir una ventana de computadora no la convierte en móvil. Las elecciones manuales nuevas de calidad y letras se recuerdan en ese navegador. La prueba de fluidez es reversible y no se guarda.
 
 La compilación de Vercel incluye únicamente la página del jardín. El exportador es una herramienta local y los videos renderizados se mantienen fuera del repositorio y del despliegue. La opción de video se incorporará después de terminar el render y alojarlo.
 

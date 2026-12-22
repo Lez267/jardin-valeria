@@ -6,6 +6,7 @@ import { useValley, live, isGardenReady } from '../store'
 import { windUniforms } from '../shaders/wind'
 import { songCamPose, applySongTime } from '../jardin/choreography'
 import { songLive, seekSong, togglePlay } from '../jardin/music'
+import { universeAt } from '../jardin/universe'
 
 const damp = THREE.MathUtils.damp
 
@@ -227,6 +228,10 @@ export default function CameraDirector() {
 
     camera.position.copy(s.pos)
     camera.lookAt(s.look)
+    // Apply before the camera-local lyrics update; recomputed from the base pose
+    // every frame so scrubbing out of the passage restores the original view.
+    const universe = universeAt(songLive.t)
+    if (universe) camera.rotateX(universe.lift * .65)
   })
 
   return null

@@ -17,10 +17,13 @@ import FireflyHearts from './night/FireflyHearts'
 import FireflyLyrics from './night/FireflyLyrics'
 import Fireworks from './night/Fireworks'
 import StarFlight from './night/StarFlight'
+import ConnectedConstellation from './night/ConnectedConstellation'
+import UniversePassage from './night/UniversePassage'
 import DayNightFlowers from './night/DayNightFlowers'
 import RealGrass from './night/RealGrass'
 import { ReelDriver, ReelCamera, updateOverlay } from './night/Reel'
-import { tickSong } from './jardin/music'
+import { songLive, tickSong } from './jardin/music'
+import { universeAt } from './jardin/universe'
 import { SONG_BOUQUETS } from './jardin/choreography'
 import * as THREE from 'three'
 import RenderTuning from './jardin/RenderTuning'
@@ -69,14 +72,21 @@ function Sun({ mapSize }) {
 const FX = new URLSearchParams(window.location.search).get('fx') !== '0' // ?fx=0 turns off post effects (debugging)
 
 export default function World({ quality = 'high', performanceTrial = false, exportTime = null }) {
+  const garden = useRef()
   const q = QUALITY[quality] || QUALITY.high
   const profile = renderProfile(quality, window.devicePixelRatio, performanceTrial)
+  useFrame(() => {
+    const universe = REEL ? null : universeAt(songLive.t)
+    // Only skip the garden when the space backdrop fully covers it.
+    garden.current.visible = !universe || universe.opacity < .9999
+  })
   return (
     <>
       <Clock exportTime={exportTime} />
       {!REEL && <RenderTuning quality={quality} optimized={performanceTrial} />}
       <SpriteScale />
       <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />
+      <group ref={garden}>
       <hemisphereLight args={['#ffd9b4', '#4f6a2a', 1.05]} />
       <Sun mapSize={q.shadows} />
       <Sky />
@@ -94,7 +104,6 @@ export default function World({ quality = 'high', performanceTrial = false, expo
       <Pollen />
       <DriftingPetals />
       <LightRays />
-      {REEL ? <><ReelDriver /><ReelCamera /></> : <CameraDirector />}
       {REEL ? (
         <DayNightFlowers />
       ) : (
@@ -102,7 +111,9 @@ export default function World({ quality = 'high', performanceTrial = false, expo
       )}
       {REEL ? <NightFlowers /> : <NightFlowers count={q.nightF} from={0.03} to={0.96} />}
       {REEL ? <Fireflies /> : <Fireflies count={q.fireflies} from={0.02} to={0.97} />}
-      {REEL ? <FireflyHearts /> : <><FireflyLyrics /><Fireworks quality={quality} /><StarFlight /></>}
+      </group>
+      {REEL ? <><ReelDriver /><ReelCamera /></> : <CameraDirector />}
+      {REEL ? <FireflyHearts /> : <><UniversePassage /><FireflyLyrics /><Fireworks quality={quality} /><StarFlight /><ConnectedConstellation /></>}
       {FX && <GardenEffects dof={q.dof} multisampling={profile.multisampling} />}
     </>
   )

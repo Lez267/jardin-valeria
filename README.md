@@ -58,3 +58,10 @@ Para volver al estado anterior a la prueba de resolución está el tag `antes-pr
 `/export.html` permite renderizar la canción completa en horizontal a 1920×1080 y 60 FPS. Usa `/export.html?format=vertical` para 1080×1920. Espera todos los recursos antes de empezar. El render avanza exactamente 1/60 s por fotograma, independientemente de la velocidad de la computadora. La secuencia descargada necesita unir la música con FFmpeg. No basta grabar la pantalla: una grabación en tiempo real puede perder cuadros cuando la escena va lenta.
 
 El remoto propio es `git@github.com:Lez267/jardin-valeria.git`.
+
+
+## Viaje al universo
+
+La constelación acompaña las tres repeticiones de «Parece que estamos conectados uno y otro». Entre 60.57 y 81.28, la cámara viaja hacia un pequeño asteroide con una rosa roja protegida bajo cristal, como referencia a El Principito. La cámara se detiene durante «Tú y nadie más» y después regresa al jardín. Todo sigue el tiempo de la canción, también al pausar, retroceder y exportar.
+
+Las superficies de Tierra, Marte, Saturno y el asteroide usan mapas 2K de [Solar System Scope](https://www.solarsystemscope.com/textures/), bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Los archivos originales se distribuyen sin modificar; se iluminan sobre esferas 3D. La atribución también está incluida en `public/universe/CREDITS.txt`. La rosa reutiliza el atlas original del jardín.
